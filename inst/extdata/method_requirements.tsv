@@ -72,3 +72,4 @@ nc-conformal-anom	Negative controls					not used	v2.6.9 registry and dependency 
 nc-isoforest	Negative controls		isotree			not used	v2.6.9 registry and dependency guards; PB1 source audit
 nc-ecod-copod	Negative controls	reticulate		numpy;pyod		not used	v2.6.9 registry and dependency guards; PB1 source audit
 nc-sinkhorn-single	Negative controls					not used	v2.6.9 registry and dependency guards; PB1 source audit
+lasso-std	Likelihood, transport, kernel and density	glmnet				not used	v2.6.11 stored-standardization lasso fit

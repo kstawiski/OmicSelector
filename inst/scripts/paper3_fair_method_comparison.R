@@ -881,7 +881,9 @@ sys.source(.FAIR_RUNTIME_HELPER, envir = environment())
   # a very large heterogeneous file is streamed through gzip. Parse the
   # producer-validated field explicitly and fail if any token is not finite.
   predictions[, score := suppressWarnings(as.numeric(score))]
-  roster <- data.table::as.data.table(singlesample_method_roster())[estimand == "within"]
+  roster <- data.table::as.data.table(singlesample_method_roster())[
+    estimand == "within" & method_id != "lasso-std"
+  ]
   if (nrow(methods) != 50L || !identical(methods$method_id, roster$method_id) ||
       nrow(units) != 34L || sum(units$primary_unit) != 33L ||
       nrow(cells) != 8500L || nrow(eligibility) != 1700L ||

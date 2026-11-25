@@ -1,9 +1,9 @@
 # Foundation tests for the Paper 3 Amendment #4 method roster, the canonical
 # single-sample score adapter, and the generic row-equivariance harness.
 
-test_that("Amendment #4 roster loads with canonical columns and frozen membership", {
+test_that("built-in roster loads with canonical columns and expected membership", {
   ros <- singlesample_method_roster()
-  expect_equal(nrow(ros), 73L)
+  expect_equal(nrow(ros), 74L)
   expect_true(all(c("method_id", "estimand", "role", "single_sample_gate",
                     "row_source", "lopbo_mechanism", "is_discriminator",
                     "is_negative_control") %in% names(ros)))
@@ -12,15 +12,14 @@ test_that("Amendment #4 roster loads with canonical columns and frozen membershi
   expect_true(all(ros$single_sample_gate == "required"))
 })
 
-test_that("roster per-estimand counts match the frozen prespecification (section 4.4)", {
+test_that("built-in roster counts match the declared estimands", {
   ros <- singlesample_method_roster()
-  expect_equal(sum(ros$role == "discriminator" & ros$estimand == "within"), 43L)
+  expect_equal(sum(ros$role == "discriminator" & ros$estimand == "within"), 44L)
   expect_equal(sum(ros$role == "discriminator-conditional"), 1L)   # ai-tabpfn
   expect_equal(sum(ros$role == "discriminator" & ros$estimand == "transfer"), 23L)
   expect_equal(sum(ros$role == "negative_control"), 5L)
   expect_equal(sum(ros$role == "baseline"), 1L)
-  # Headline discriminator bank = 43 within firm + 23 transfer = 66 (+1 conditional).
-  expect_equal(sum(ros$is_discriminator & ros$role != "discriminator-conditional"), 66L)
+  expect_equal(sum(ros$is_discriminator & ros$role != "discriminator-conditional"), 67L)
 })
 
 test_that("roster routing columns use only the allowed enums", {

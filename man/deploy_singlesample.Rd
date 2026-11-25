@@ -89,6 +89,9 @@ from the frozen miR-451a and miR-23a-3p anchors. Absent anchors with no supplied
 score raise `MISSING_HEMOLYSIS_ANCHORS`. All legacy deployment adapters require
 the complete training feature universe, preserving frozen feature order.
 
+The \code{lasso-std} method returns the fitted log-odds for outcome 1.
+See \code{\link{fit_lasso_std}} for its training inputs and penalty selection.
+
 Python-held estimators are copied for each query against the frozen training
 context. Prediction caches in that private copy are discarded after scoring.
 The retained fitted estimator is fingerprinted in full.

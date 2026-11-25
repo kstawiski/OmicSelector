@@ -19,18 +19,23 @@
   invisible(err)
 }
 
-test_that("built-in roster bytes match the base commit", {
+test_that("existing roster rows match the base commit and registration preserves built-ins", {
   base <- readRDS(test_path("fixtures", "custom-scorer-base-roster.rds"))
   expect_identical(registered_singlesample_methods()$method_id, character())
-  expect_identical(singlesample_method_roster(), base)
-  expect_identical(serialize(singlesample_method_roster(), NULL),
-                    serialize(base, NULL))
+  built_in <- singlesample_method_roster()
+  original_rows <- seq_len(nrow(base))
+  original <- built_in[original_rows, , drop = FALSE]
+  rownames(original) <- NULL
+  expect_identical(original, base)
+  expect_identical(serialize(original, NULL), serialize(base, NULL))
+  expect_identical(built_in$method_id[-original_rows], "lasso-std")
+
   register_singlesample_method("test_local", .registry_fit, .registry_score)
   on.exit(unregister_singlesample_method("test_local"), add = TRUE)
   roster <- singlesample_method_roster()
-  expect_identical(roster[seq_len(nrow(base)), ], base)
+  expect_identical(roster[seq_len(nrow(built_in)), ], built_in)
   expect_identical(roster$row_source[nrow(roster)], "user")
-  expect_identical(names(roster), names(base))
+  expect_identical(names(roster), names(built_in))
 })
 
 test_that("a local scorer registers, deploys, verifies and scores alone", {

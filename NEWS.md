@@ -1,3 +1,14 @@
+# OmicSelector 2.6.11
+
+- The new `lasso-std` method stores the training means and standard deviations,
+  selects the penalty by five-fold outcome-stratified cross-validation, and
+  scores each specimen on the fitted log-odds scale. The package has 74
+  built-in scoring methods.
+- Fix the training cutoff with `fix_specimen_cutoff()` and score and classify
+  new specimens with `classify_specimen()`. Use
+  `estimate_calibrator_offset()` to estimate a run offset from at least
+  three matched controls.
+
 # OmicSelector 2.6.10
 
 - Deployment now freezes the training-median direction for every transfer route,

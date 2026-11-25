@@ -27,6 +27,9 @@
 #' score raise `MISSING_HEMOLYSIS_ANCHORS`. All legacy deployment adapters require
 #' the complete training feature universe, preserving frozen feature order.
 #'
+#' The \code{lasso-std} method returns the fitted log-odds for outcome 1.
+#' See \code{\link{fit_lasso_std}} for its training inputs and penalty selection.
+#'
 #' Python-held estimators are copied for each query against the frozen training
 #' context. Prediction caches in that private copy are discarded after scoring.
 #' The retained fitted estimator is fingerprinted in full.
@@ -189,7 +192,7 @@ deploy_singlesample <- function(X_train, y_train,
   oriented <- !legacy || identical(row$estimand[[1]], "transfer") ||
     method %in% c("ws-dominance", "nc-mahalanobis",
                   "nc-conformal-anom", "nc-isoforest")
-  if (is.null(custom) && oriented && method != "ws-rclr-trimmed") {
+  if (is.null(custom) && oriented && !method %in% c("ws-rclr-trimmed", "lasso-std")) {
     train_score <- if (legacy) .ss_legacy_score(model, X_train, meta_train) else
       singlesample_score_call(method, model, X_train, meta_train)
     deployable$score_direction <- .ss_deploy_training_direction(train_score, y_train)

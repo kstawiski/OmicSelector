@@ -17,6 +17,7 @@
   if (inherits(model, "reo_pairratio_model")) {
     return(unique(c(model$selected_pairs$feature_a, model$selected_pairs$feature_b)))
   }
+  if (inherits(model, "lasso_std_model")) return(model$features)
   if (inherits(model, "ws_balance_ilr_model")) {
     return(intersect(model$sbp_canonical_features, model$feature_universe))
   }

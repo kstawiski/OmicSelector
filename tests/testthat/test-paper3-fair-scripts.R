@@ -207,7 +207,7 @@ test_that("snapshot accepts only a fully passing pinned overlay candidate", {
     environment_receipt_sha256 = c(strrep("d", 64L), strrep("e", 64L))
   ), file.path(td, "route_environment_map.tsv"), sep = "\t")
   within_methods <- data.table::as.data.table(singlesample_method_roster())[
-    estimand == "within", method_id
+    estimand == "within" & method_id != "lasso-std", method_id
   ]
   seeds <- c(101L, 202L, 303L, 404L, 505L)
   within_cells <- data.table::CJ(

@@ -1,6 +1,6 @@
 # OmicSelector 2.6.10
 
-OmicSelector provides 73 registered scoring methods and audits whether a frozen
+OmicSelector provides 74 built-in scoring methods and audits whether a frozen
 model can score one specimen independently. All existing methods, validation
 routes and outputs remain available.
 

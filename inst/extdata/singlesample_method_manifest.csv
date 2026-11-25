@@ -72,3 +72,4 @@ nc-conformal-anom,NC,within,negative_control,R1,base-R,fit_conformal_anomaly,os_
 nc-isoforest,NC,within,negative_control,R1,isotree-or-base,fit_isolation_forest_logratio,apply_isolation_forest_logratio,present,one-class atypicality,per_cohort_rows,na
 nc-ecod-copod,NC,within,negative_control,R2,reticulate-pyod,fit_ecod_copod,score_ecod_copod,new,ECOD/COPOD global tail outlier (PyOD),per_cohort_rows,na
 nc-sinkhorn-single,NC,within,negative_control,R1,base-R,fit_sinkhorn_single,score_sinkhorn_single,new,forced n=1 entropic-kernel row-by-row; multi-row scorer out-N with negative test,per_cohort_rows,na
+lasso-std,L,within,discriminator,R1,glmnet,fit_lasso_std,score_lasso_std,new,lasso logistic regression with stored standardization,per_cohort_rows,within_cohort

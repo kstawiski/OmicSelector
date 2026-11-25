@@ -1,10 +1,11 @@
 test_that("requirements cover all built-ins and preserve core routes", {
   x <- method_requirements()
-  expect_equal(nrow(x), 73L)
+  expect_equal(nrow(x), 74L)
   expect_setequal(x$method_id, singlesample_method_roster()$method_id)
   expect_true(all(x$requirements_known))
   expect_identical(method_requirements("ws-rclr-trimmed")$r_packages, "")
   expect_identical(method_requirements("reo-pairratio")$r_packages, "glmnet")
+  expect_identical(method_requirements("lasso-std")$r_packages, "glmnet")
   expect_true(all(is.na(x$fit_seconds) | x$fit_seconds >= 0))
   expect_error(method_requirements("unknown"), "Unknown methods")
   expect_error(method_requirements(families = "unknown"), "Unknown families")

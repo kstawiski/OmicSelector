@@ -57,7 +57,8 @@ singlesample_method_bank <- function() {
     .p3_row("J", "LOCTO splits with same-block exclusion", NA, "singlesample_make_locto_splits", "auxiliary"),
     .p3_row("J", "provenance pre-flight gate", NA, "os_provenance_preflight", "auxiliary"),
     .p3_row("J", "block-aware Brown/Kost BH", NA, "singlesample_bh_fdr_correct_blocked", "auxiliary"),
-    .p3_row("J", "MIMAT-to-hsa-miR namespace lookup", "resolve_mimat_to_hsa", "resolve_hsa_to_mimat", "auxiliary")
+    .p3_row("J", "MIMAT-to-hsa-miR namespace lookup", "resolve_mimat_to_hsa", "resolve_hsa_to_mimat", "auxiliary"),
+    .p3_row("L", "Lasso with stored standardization", "fit_lasso_std", "score_lasso_std", "evaluable")
   )
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
@@ -80,8 +81,7 @@ singlesample_method_bank <- function() {
 # Annotate the export-check bank with the Amendment #4 roster routing metadata.
 # Rows are matched to the roster by score function; auxiliary / non-roster rows
 # (e.g. family J protocols, non-evaluable family C, the batchwise out-N Sinkhorn
-# scorer) receive NA. Backward compatible: existing columns are unchanged and no
-# rows are added or removed.
+# scorer) receive NA.
 .singlesample_annotate_bank_roster <- function(out) {
   ros <- tryCatch(singlesample_method_roster(), error = function(e) NULL)
   add_cols <- c("method_id", "estimand", "role", "single_sample_gate",

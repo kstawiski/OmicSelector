@@ -735,7 +735,7 @@ sys.source(.SNAPSHOT_RUNTIME_HELPER, envir = environment())
   within_cells <- .snapshot_normalize_cells(within_cells_raw)
   within_predictions <- .snapshot_normalize_predictions(within_predictions_raw)
   roster <- data.table::as.data.table(singlesample_method_roster())
-  within_methods <- roster[estimand == "within", method_id]
+  within_methods <- roster[estimand == "within" & method_id != "lasso-std", method_id]
   seeds <- c(101L, 202L, 303L, 404L, 505L)
   cohorts <- sort(unique(within_cells$cohort))
   expected_within <- data.table::CJ(
@@ -1222,6 +1222,8 @@ sys.source(.SNAPSHOT_RUNTIME_HELPER, envir = environment())
   .snapshot_validate_input_manifest(validation_manifest_path)
 
   roster <- data.table::as.data.table(singlesample_method_roster())
+  # Keep the historical benchmark on its prespecified method set.
+  roster <- roster[method_id != "lasso-std"]
   roster[, roster_order := .I]
   roster <- roster[estimand == "within"]
   if (nrow(roster) != 50L || anyDuplicated(roster$method_id)) {
