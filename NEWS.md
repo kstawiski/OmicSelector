@@ -9,7 +9,8 @@
 - The new `lasso-std` method stores the training means and standard deviations,
   selects the penalty by five-fold outcome-stratified cross-validation, and
   scores each specimen on the fitted log-odds scale. The package has 74
-  built-in scoring methods.
+  built-in scoring methods. Deployment raises `EMPTY_FITTED_SUPPORT` if
+  the fitted lasso selects no features.
 - Fix the training cutoff with `fix_specimen_cutoff()` and score and classify
   new specimens with `classify_specimen()`. Use
   `estimate_calibrator_offset()` to estimate a run offset from at least

@@ -1,4 +1,4 @@
-# OmicSelector 2.6.10
+# OmicSelector 2.6.11
 
 OmicSelector provides 74 built-in scoring methods and audits whether a frozen
 model can score one specimen independently. All existing methods, validation
@@ -8,7 +8,7 @@ routes and outputs remain available.
 
 ```r
 install.packages("remotes")
-remotes::install_github("kstawiski/OmicSelector@v2.6.10", dependencies = NA)
+remotes::install_github("kstawiski/OmicSelector@v2.6.11", dependencies = NA)
 library(OmicSelector)
 
 set.seed(2610)
@@ -92,7 +92,7 @@ features, such as the web interface and plotting, retain their documented
 suggested packages; install those with `remotes::install_github(...,
 dependencies = TRUE)` where their repositories are available.
 
-The release workflow builds `kstawiski/omicselector:2.6.10`. Its Dockerfile
+The release workflow builds `kstawiski/omicselector:2.6.11`. Its Dockerfile
 provides the RStudio and web-interface environment. Add selected Python-backed
 methods with the same installer inside a persistent container and retain the
 virtual environment and weight caches. See [Dockerfile](Dockerfile).

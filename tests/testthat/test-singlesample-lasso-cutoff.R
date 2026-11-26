@@ -107,6 +107,22 @@ test_that("lasso retains the reference grouped binomial fit and scores one row a
                                 group_train = rownames(X)), ungrouped)
 })
 
+test_that("deployment refuses a lasso with only an intercept", {
+  skip_if_not_installed("glmnet")
+  set.seed(123L)
+  X <- matrix(rexp(60L * 10L), 60L, 10L,
+              dimnames = list(paste0("n", 1:60), paste0("f", 1:10)))
+  y <- rep(0:1, each = 30L)
+  expect_identical(fit_lasso_std(X, y)$n_selected, 0L)
+
+  for (verify in c(TRUE, FALSE)) {
+    err <- tryCatch(deploy_singlesample(X, y, "lasso-std", verify = verify),
+                    singlesample_input_error = identity)
+    expect_s3_class(err, "singlesample_input_error")
+    expect_identical(err$code, "EMPTY_FITTED_SUPPORT")
+  }
+})
+
 test_that("lasso reports missing glmnet with a method-specific install command", {
   local_mocked_bindings(.method_r_available = function(package) FALSE)
   X <- cbind(a = 1:20, b = 20:1)

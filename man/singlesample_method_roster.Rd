@@ -12,7 +12,7 @@ A data frame with one row per built-in or session-registered method.
 \description{
 Returns the 74 built-in scoring methods and their routing metadata.
 The roster includes the benchmark methods from Statistical Analysis Plan
-Amendments #4–6 and the stored-standardization lasso added in version 2.6.11.
+Amendments #4-6 and the stored-standardization lasso added in version 2.6.11.
 [singlesample_method_bank()] lists exported functions for selected methods
 and auxiliary protocols.
 }

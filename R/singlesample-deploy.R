@@ -29,6 +29,8 @@
 #'
 #' The \code{lasso-std} method returns the fitted log-odds for outcome 1.
 #' See \code{\link{fit_lasso_std}} for its training inputs and penalty selection.
+#' Deployment raises \code{EMPTY_FITTED_SUPPORT} if the fitted lasso selects
+#' no features.
 #'
 #' Python-held estimators are copied for each query against the frozen training
 #' context. Prediction caches in that private copy are discarded after scoring.
@@ -155,6 +157,14 @@ deploy_singlesample <- function(X_train, y_train,
     fit_time <- unname(timing[["elapsed"]])
   }
 
+  required <- .ss_required_features(model, colnames(X_train))
+  active <- .ss_active_features(model)
+  if (!is.null(active)) active <- intersect(active, required)
+  if (inherits(model, "lasso_std_model") && !length(active)) {
+    .ss_input_reject("EMPTY_FITTED_SUPPORT", "the fitted lasso selected no features",
+                     "deploy_singlesample")
+  }
+
   deployable <- structure(
     list(
       model = model,
@@ -165,9 +175,9 @@ deploy_singlesample <- function(X_train, y_train,
       score_route = .singlesample_deploy_score_route(has_fit, score_fn),
       input_guard = list(
         version = 2L,
-        required_features = .ss_required_features(model, colnames(X_train)),
+        required_features = required,
         nondetect_limit = nondetect_limit,
-        active_features = NULL
+        active_features = active
       ),
       n_train = nrow(X_train),
       fit_time = fit_time,
@@ -208,6 +218,11 @@ deploy_singlesample <- function(X_train, y_train,
   .singlesample_deploy_preflight_score(deployable, X_raw_train, meta_train)
 
   if (isTRUE(verify)) {
+    if (!is.null(active)) {
+      signal <- .ss_guard_input(X_train, required, "deploy_singlesample",
+                               detected = train_detected, nondetect_limit = nondetect_limit)
+      .ss_guard_active(signal, active, "deploy_singlesample")
+    }
     probe <- .singlesample_deploy_probe(X_raw_train, meta_train)
     score_fun <- function(model, X, meta = NULL) {
       deployable$model <- model
@@ -227,9 +242,6 @@ deploy_singlesample <- function(X_train, y_train,
     deployable$verify_n <- nrow(probe$X)
   }
 
-  # The fit-time probes verify scoring mechanics on training data. The stored
-  # detection rule applies when the returned deployment scores a specimen.
-  deployable$input_guard["active_features"] <- list(.ss_active_features(model))
   deployable
 }
 
@@ -488,17 +500,32 @@ print.singlesample_deployable <- function(x, ...) {
   if (is.list(deployable$model)) .ss_guard_support(deployable$model, caller)
   active <- if ("active_features" %in% names(guard)) guard[["active_features"]] else
     .ss_active_features(deployable$model)
-  if (!is.null(active) && inherits(deployable$model, "lasso_std_model")) {
-    .ss_guard_required(required, colnames(X), "score_lasso_std")
+  if (!identical(deployable$score_route, "legacy")) {
+    model <- deployable$model
+    if (inherits(model, "lasso_std_model")) {
+      .ss_guard_required(required, colnames(X), caller)
+    }
+    if (strict) {
+      strict_required <- switch(deployable$method_id,
+        `ws-rclr-trimmed` = model$feature_universe,
+        `ws-balance-ilr` = .ws_balance_ilr_members(model),
+        `reo-ktsp` = required,
+        `reo-pairratio` = required
+      )
+      .ss_guard_required(strict_required, colnames(X), caller)
+    } else if (inherits(model, "ws_rclr_panel_model")) {
+      .ss_guard_rclr_panel(model, X)
+    }
+    .ss_guard_active(signal, active, caller)
   }
-  .ss_guard_active(signal, active, caller)
-  out <- .singlesample_deploy_score_raw(deployable, X, meta, strict = strict)
+  out <- .singlesample_deploy_score_raw(deployable, X, meta, strict = strict,
+                                      signal = signal, active = active, caller = caller)
   .singlesample_deploy_validate_scores(out, nrow(X), deployable$method_id,
                                        caller)
 }
 
 .singlesample_deploy_score_raw <- function(deployable, X, meta = NULL,
-                                           strict = FALSE) {
+                                           strict = FALSE, signal, active, caller) {
   if (!is.null(meta) && !identical(deployable$score_route, "registered")) {
     meta <- .singlesample_deploy_as_meta(meta, nrow(X), "score_specimen",
                                          "meta")
@@ -506,7 +533,7 @@ print.singlesample_deployable <- function(x, ...) {
 
   out <- switch(
     deployable$score_route,
-    legacy = .ss_legacy_score(deployable$model, X, meta),
+    legacy = .ss_legacy_score(deployable$model, X, meta, signal, active, caller),
     python_singleton = .ss_python_score(deployable, X, meta, strict),
     registered = .ss_registered_score(deployable, deployable$model, X, meta,
                                        strict, deployable$method_id,

@@ -392,11 +392,7 @@ score_ws_rclr_panel <- function(model, X, meta = NULL, strict = FALSE) {
     .ss_guard_required(model$feature_universe, colnames(X), "score_ws_rclr_panel")
     .ss_guard_finite_required(X, model$feature_universe, "score_ws_rclr_panel")
   }
-  missing <- setdiff(model$panel, colnames(X))
-  if (length(missing)) {
-    stop("score_ws_rclr_panel: missing frozen panel feature(s): ",
-         paste(missing, collapse = ", "), call. = FALSE)
-  }
+  .ss_guard_rclr_panel(model, X)
   Z <- do.call(ws_rclr_trimmed, c(list(x = X), model$transform_args))
   score <- as.numeric(Z[, model$panel, drop = FALSE] %*% model$weights)
   if (length(score) != nrow(X) || any(!is.finite(score))) {
@@ -406,6 +402,14 @@ score_ws_rclr_panel <- function(model, X, meta = NULL, strict = FALSE) {
                      length(model$feature_universe))
 }
 
+
+.ss_guard_rclr_panel <- function(model, X) {
+  missing <- setdiff(model$panel, colnames(X))
+  if (length(missing)) {
+    stop("score_ws_rclr_panel: missing frozen panel feature(s): ",
+         paste(missing, collapse = ", "), call. = FALSE)
+  }
+}
 
 # ----------------------------------------------------------------------------
 # ws_balance_ilr - frozen sequential binary partition for ILR balances

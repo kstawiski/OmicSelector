@@ -975,3 +975,22 @@ test_that("nested-selector synthesis arguments have an explicit run mode", {
     "full or smoke"
   )
 })
+
+test_that("both nested-selector scripts use the frozen 33-route bank", {
+  task <- paper3_script_env("paper3_nested_selector_unit.R")
+  summary <- paper3_script_env("paper3_summarize_nested_selector.R")
+  current <- singlesample_selector_candidates()
+  expect_length(current, 34L)
+  expect_true("lasso-std" %in% current)
+  expected <- setdiff(current, "lasso-std")
+
+  expect_identical(task$.selector_task_methods(), expected)
+  audit <- data.table::CJ(unit_id = "u1", seed = 101L, outer_fold = 1:2,
+                          method_id = expected)
+  expect_identical(summary$.selector_summary_candidate_methods(audit, 2L), expected)
+  expect_error(summary$.selector_summary_candidate_methods(audit[-1L], 2L),
+               "frozen 33-route bank")
+  audit[method_id == expected[[1L]], method_id := "lasso-std"]
+  expect_error(summary$.selector_summary_candidate_methods(audit, 2L),
+               "frozen 33-route bank")
+})

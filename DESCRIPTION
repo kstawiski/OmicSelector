@@ -2,7 +2,7 @@ Package: OmicSelector
 Type: Package
 Title: Biomarker Discovery with Specimen-Local Scoring Audits and Grouped Validation
 Version: 2.6.11
-Date: 2026-10-26
+Date: 2026-11-26
 Authors@R: c(
     person("Konrad", "Stawiski", , "konrad.stawiski@umed.lodz.pl", role = c("aut", "cre"),
       comment = c(ORCID = "0000-0002-6550-3384")),

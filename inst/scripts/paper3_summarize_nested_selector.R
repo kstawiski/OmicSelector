@@ -114,6 +114,18 @@ suppressPackageStartupMessages({
   row
 }
 
+.selector_summary_candidate_methods <- function(candidate_audit, expected_outer_tasks) {
+  methods <- setdiff(singlesample_selector_candidates(), "lasso-std")
+  if (length(methods) != 33L ||
+      nrow(candidate_audit) != expected_outer_tasks * length(methods) ||
+      !setequal(candidate_audit$method_id, methods) ||
+      anyDuplicated(candidate_audit[, paste(unit_id, seed, outer_fold,
+                                            method_id, sep = "\r")])) {
+    stop("Aggregated selector candidate audits do not match the frozen 33-route bank.")
+  }
+  methods
+}
+
 .selector_summary_main <- function(args = commandArgs(trailingOnly = TRUE)) {
   if (!requireNamespace("metafor", quietly = TRUE)) {
     stop("Selector synthesis requires the suggested package 'metafor'.")
@@ -203,13 +215,11 @@ suppressPackageStartupMessages({
   candidate_audit <- data.table::rbindlist(candidates, fill = TRUE)
   expected_outer_tasks <- sum(unique(manifest[, .(unit_id, seed, outer_k)])$outer_k)
   if (nrow(route_audit) != expected_outer_tasks * 3L ||
-      nrow(candidate_audit) != expected_outer_tasks * 33L ||
       anyDuplicated(route_audit[, paste(unit_id, seed, outer_fold, route,
-                                        sep = "\r")]) ||
-      anyDuplicated(candidate_audit[, paste(unit_id, seed, outer_fold,
-                                            method_id, sep = "\r")])) {
-    stop("Aggregated selector route/candidate audits have invalid cardinality.")
+                                        sep = "\r")])) {
+    stop("Aggregated selector route audits have invalid cardinality.")
   }
+  methods <- .selector_summary_candidate_methods(candidate_audit, expected_outer_tasks)
   key <- predictions[, paste(route, unit_id, seed, outer_fold, sample_id,
                              sep = "\r")]
   if (anyDuplicated(key)) stop("Aggregated selector predictions are duplicated.")
@@ -278,7 +288,7 @@ suppressPackageStartupMessages({
   )[, .(available_folds = .N), by = .(route, method_id)]
   selection_grid <- data.table::CJ(
     route = selection_routes,
-    method_id = singlesample_selector_candidates(), unique = TRUE
+    method_id = methods, unique = TRUE
   )
   selection_frequency <- merge(selection_grid, availability,
                                by = c("route", "method_id"), all.x = TRUE)

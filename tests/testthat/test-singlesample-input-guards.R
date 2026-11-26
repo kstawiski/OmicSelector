@@ -137,3 +137,60 @@ test_that("the active UCell signature excludes the unused down signature", {
   detected[, active[1L]] <- TRUE
   expect_identical(score_specimen(fit, x, detected = detected), score_specimen(fit, x))
 })
+
+test_that("deployment verification applies the frozen active signature", {
+  dat <- .input_guard_fixture()
+  method <- "reo-ucell"
+  hp <- list(k = 2L, use_down = FALSE)
+  fit <- deploy_singlesample(dat$X, dat$y, method, hp = hp)
+  expect_true(fit$verified)
+  expect_true(is_singlesample_deployable(fit, dat$X))
+
+  # Row four is outside both the preflight and the 50-row score probe.
+  dat$X[4L, fit$input_guard$active_features] <- 0
+  unverified <- deploy_singlesample(dat$X, dat$y, method, hp = hp, verify = FALSE)
+  expect_identical(unverified$input_guard$active_features, fit$input_guard$active_features)
+  expect_false(is_singlesample_deployable(unverified, dat$X))
+  err <- tryCatch(deploy_singlesample(dat$X, dat$y, method, hp = hp, verify = TRUE),
+                  singlesample_input_error = identity)
+  expect_s3_class(err, "singlesample_input_error")
+  expect_identical(err$code, "NO_ACTIVE_FEATURE_DETECTED")
+  expect_identical(err$rows, 4L)
+})
+
+test_that("legacy schema errors take precedence over undetected active features", {
+  dat <- .input_guard_fixture()
+  fit <- deploy_singlesample(dat$X, dat$y, "ws-mad-logratio")
+  fit <- fix_specimen_cutoff(fit, cutoff = 0)
+  active <- fit$input_guard$active_features
+  expect_length(active, 20L)
+  x <- dat$X[1L, , drop = FALSE]
+  missing <- x[, setdiff(colnames(x), active), drop = FALSE]
+  expect_gt(ncol(missing), 0L)
+  expect_true(all(missing > 0))
+  for (api in list(score_specimen, classify_specimen)) {
+    err <- tryCatch(api(fit, missing), singlesample_input_error = identity)
+    expect_s3_class(err, "singlesample_input_error")
+    expect_identical(err$code, "MISSING_REQUIRED_FEATURES")
+  }
+  x[, active] <- 0
+  expect_identical(classify_specimen(fit, x)$reason_code,
+                   "NO_ACTIVE_FEATURE_DETECTED")
+})
+
+test_that("balance ILR stores active features only within its required panel", {
+  dat <- .input_guard_fixture()
+  extra <- matrix(seq_len(nrow(dat$X) * 12L), ncol = 12L,
+                  dimnames = list(rownames(dat$X), paste0("extra", 1:12)))
+  X <- cbind(dat$X, extra)
+  fit <- deploy_singlesample(X, dat$y, "ws-balance-ilr")
+  members <- .ws_balance_ilr_members(fit$model)
+  expect_identical(members, colnames(X))
+  expect_identical(fit$input_guard$required_features, colnames(dat$X))
+  expect_identical(fit$input_guard$active_features,
+                   intersect(members, fit$input_guard$required_features))
+  x <- X[1L, , drop = FALSE]
+  expect_identical(score_specimen(fit, x), score_ws_balance_ilr(fit$model, x))
+  x[, fit$input_guard$required_features] <- 0
+  expect_error(score_specimen(fit, x), "ALL_NONDETECT")
+})
