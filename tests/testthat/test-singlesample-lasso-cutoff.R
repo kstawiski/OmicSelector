@@ -27,7 +27,10 @@ test_that("lasso retains the reference grouped binomial fit and scores one row a
   expect_equal(fit$model$lambda, ref$lambda.1se, tolerance = 1e-14)
   expect_equal(fit$model$coefficients, as.matrix(coef(ref, s = "lambda.1se"))[, 1],
                tolerance = 1e-14)
-  expect_gt(fit$model$n_selected, 0)
+  active <- names(fit$model$coefficients)[-1L][fit$model$coefficients[-1L] != 0]
+  expect_identical(fit$input_guard$active_features, active)
+  expect_gt(length(active), 0L)
+  expect_lt(length(active), length(fit$model$features))
 
   probe <- X[c(1L, 61:65), 8:1]
   reference_score <- drop(predict(ref, scale(log_x[c(1L, 61:65), ], center, spread),
@@ -45,6 +48,59 @@ test_that("lasso retains the reference grouped binomial fit and scores one row a
   expect_identical(one, batch[1L, , drop = FALSE])
   expect_identical(serialize(fixed, NULL), before)
   expect_identical(score_specimen(fixed, probe), score_specimen(fit, probe))
+
+  detected <- probe > 0
+  detected[2L, active] <- FALSE
+  x <- probe[2L, , drop = FALSE]
+  no_active <- detected[2L, , drop = FALSE]
+  err <- tryCatch(score_specimen(fixed, x, detected = no_active),
+                  singlesample_input_error = identity)
+  expect_s3_class(err, "singlesample_input_error")
+  expect_identical(err$code, "NO_ACTIVE_FEATURE_DETECTED")
+  expect_identical(err$rows, 1L)
+  expect_identical(classify_specimen(fixed, x, detected = no_active),
+                   data.frame(score = NA_real_, adjusted_score = NA_real_,
+                              result = NA_character_, reason_code = err$code))
+  expect_error(score_specimen(fixed, x[, -match(active[1L], colnames(x)), drop = FALSE]),
+               "MISSING_REQUIRED_FEATURES")
+
+  one_active <- no_active
+  one_active[, active[1L]] <- TRUE
+  expect_identical(score_specimen(fixed, x, detected = one_active),
+                   score_lasso_std(fit$model, x))
+  expect_identical(classify_specimen(fixed, x, detected = one_active),
+                   classify_specimen(fixed, x))
+  x[, active[1L]] <- fixed$input_guard$nondetect_limit
+  expect_identical(classify_specimen(fixed, x, detected = one_active)$reason_code,
+                   "NO_ACTIVE_FEATURE_DETECTED")
+  x[, active] <- fixed$input_guard$nondetect_limit
+  expect_identical(classify_specimen(fixed, x)$reason_code, "NO_ACTIVE_FEATURE_DETECTED")
+  x[, active[1L]] <- NA_real_
+  expect_error(classify_specimen(fixed, x, detected = no_active),
+               "NONFINITE_REQUIRED_VALUE")
+
+  blank <- probe[1L, , drop = FALSE] * 0
+  expect_error(score_specimen(fixed, blank), "ALL_NONDETECT")
+  expect_identical(classify_specimen(fixed, blank)$reason_code, "ALL_NONDETECT")
+
+  for (api in list(score_specimen, classify_specimen)) {
+    err <- tryCatch(api(fixed, probe, detected = detected), singlesample_input_error = identity)
+    expect_s3_class(err, "singlesample_input_error")
+    expect_identical(err$code, "NO_ACTIVE_FEATURE_DETECTED")
+    expect_identical(err$rows, 2L)
+  }
+
+  old <- fixed
+  old$input_guard$version <- 1L
+  old$input_guard$active_features <- NULL
+  expect_identical(classify_specimen(old, probe[2L, ], detected = no_active[1L, ])$reason_code,
+                   "NO_ACTIVE_FEATURE_DETECTED")
+  expect_identical(score_specimen(old, probe), score_specimen(fixed, probe))
+
+  intercept_only <- old
+  intercept_only$model$coefficients[-1L] <- 0
+  expect_identical(classify_specimen(intercept_only, probe[2L, ])$reason_code,
+                   "NO_ACTIVE_FEATURE_DETECTED")
 
   ungrouped <- fit_lasso_std(X, y, hp = list(seed = 100L))
   expect_identical(fit_lasso_std(X, y, hp = list(seed = 100L),
@@ -121,7 +177,8 @@ test_that("paired controls yield the median score change and the stored cutoff s
   expect_identical(classify_specimen(fit, X)$result, rep("positive", 2))
   expect_identical(classify_specimen(fit, X, run_offset = offset),
                    data.frame(score = c(12, 13), adjusted_score = c(9, 10),
-                              result = c("negative", "positive")))
+                              result = c("negative", "positive"),
+                              reason_code = rep(NA_character_, 2)))
   expect_identical(classify_specimen(fit, X[1, ], run_offset = offset)$result,
                    "negative")
   expect_identical(serialize(fit, NULL), before)

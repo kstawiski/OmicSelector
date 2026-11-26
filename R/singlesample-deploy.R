@@ -60,7 +60,8 @@
 #' @return An S3 object of class \code{singlesample_deployable} containing the
 #'   frozen \code{model}, \code{method_id}, resolved \code{score_fn},
 #'   \code{n_train}, \code{fit_time}, roster \code{meta}, and the
-#'   \code{preprocessor} when supplied. Its value is
+#'   \code{preprocessor} when supplied. The \code{input_guard} records the
+#'   required features, the detection limit and any named active feature set. Its value is
 #'   deployability: scoring an incoming specimen from that specimen plus frozen
 #'   fit-time parameters only.
 #' @seealso \code{\link{score_specimen}},
@@ -163,9 +164,10 @@ deploy_singlesample <- function(X_train, y_train,
       fit_fn_name = if (has_fit) fit_fn_name else NA_character_,
       score_route = .singlesample_deploy_score_route(has_fit, score_fn),
       input_guard = list(
-        version = 1L,
+        version = 2L,
         required_features = .ss_required_features(model, colnames(X_train)),
-        nondetect_limit = nondetect_limit
+        nondetect_limit = nondetect_limit,
+        active_features = NULL
       ),
       n_train = nrow(X_train),
       fit_time = fit_time,
@@ -225,6 +227,9 @@ deploy_singlesample <- function(X_train, y_train,
     deployable$verify_n <- nrow(probe$X)
   }
 
+  # The fit-time probes verify scoring mechanics on training data. The stored
+  # detection rule applies when the returned deployment scores a specimen.
+  deployable$input_guard["active_features"] <- list(.ss_active_features(model))
   deployable
 }
 
@@ -265,9 +270,16 @@ deploy_singlesample <- function(X_train, y_train,
 #' Invalid input raises a \code{singlesample_input_error} with machine-readable
 #' \code{code} and affected \code{rows}. Codes include \code{EMPTY_INPUT},
 #' \code{INVALID_FEATURE_NAMES}, \code{ALL_REQUIRED_ABSENT},
-#' \code{ALL_NONDETECT}, \code{NONFINITE_REQUIRED_VALUE},
-#' \code{EMPTY_FITTED_SUPPORT},
+#' \code{ALL_NONDETECT}, \code{NO_ACTIVE_FEATURE_DETECTED},
+#' \code{NONFINITE_REQUIRED_VALUE}, \code{EMPTY_FITTED_SUPPORT},
 #' \code{CONSTANT_FITTED_SUPPORT}, and \code{NO_USABLE_SUPPORT}.
+#' \code{ALL_NONDETECT} means no required feature is detected. If at least
+#' one required feature is detected but the frozen active set has no detected
+#' feature, scoring raises \code{NO_ACTIVE_FEATURE_DETECTED}. For lasso, the
+#' active set contains the features with nonzero coefficients. A feature counts
+#' as detected when its abundance exceeds \code{nondetect_limit} and any
+#' detection mask marks it TRUE. Scoring uses the supplied abundance values
+#' after this check.
 #' Required NA, NaN or infinite abundance values are rejected before scoring
 #' in both default and strict modes. Raw Ct missing values are converted to
 #' non-detects when a Ct preprocessor is attached.
@@ -472,8 +484,14 @@ print.singlesample_deployable <- function(x, ...) {
   guard <- deployable$input_guard
   required <- if (is.null(guard)) .ss_required_features(deployable$model) else guard$required_features
   limit <- if (is.null(guard)) 0 else guard$nondetect_limit
-  .ss_guard_input(X, required, caller, detected, limit)
+  signal <- .ss_guard_input(X, required, caller, detected, limit)
   if (is.list(deployable$model)) .ss_guard_support(deployable$model, caller)
+  active <- if ("active_features" %in% names(guard)) guard[["active_features"]] else
+    .ss_active_features(deployable$model)
+  if (!is.null(active) && inherits(deployable$model, "lasso_std_model")) {
+    .ss_guard_required(required, colnames(X), "score_lasso_std")
+  }
+  .ss_guard_active(signal, active, caller)
   out <- .singlesample_deploy_score_raw(deployable, X, meta, strict = strict)
   .singlesample_deploy_validate_scores(out, nrow(X), deployable$method_id,
                                        caller)

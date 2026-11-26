@@ -58,7 +58,8 @@ Defaults are unchanged. Legacy adapters reject non-empty lists.}
 An S3 object of class \code{singlesample_deployable} containing the
   frozen \code{model}, \code{method_id}, resolved \code{score_fn},
   \code{n_train}, \code{fit_time}, roster \code{meta}, and the
-  \code{preprocessor} when supplied. Its value is
+  \code{preprocessor} when supplied. The \code{input_guard} records the
+  required features, the detection limit and any named active feature set. Its value is
   deployability: scoring an incoming specimen from that specimen plus frozen
   fit-time parameters only.
 }

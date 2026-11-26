@@ -137,6 +137,14 @@ Their row names identify each pair. The offset is the median paired change
 in their scores. `classify_specimen()` subtracts it before comparing a new-run
 score with the stored cutoff.
 
+The lasso requires at least one detected feature with a nonzero fitted
+coefficient. Pass `detected` when undetected measurements were filled with
+positive values above the frozen detection limit. A declined specimen has no
+score or result. Its `reason_code` is `NO_ACTIVE_FEATURE_DETECTED` if only
+features outside the active set were detected, or `ALL_NONDETECT` if none of
+the required features were detected. A batch containing a declined row raises
+an input error with the affected row positions.
+
 ## Freeze conversion from raw counts or Ct values
 
 A frozen preprocessor records the feature names and conversion constants.

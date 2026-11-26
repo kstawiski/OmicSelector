@@ -66,7 +66,11 @@ fix_specimen_cutoff <- function(deployable, X_train = NULL, y_train = NULL,
 #' @return A data frame in input order with `score` from [score_specimen()],
 #'   `adjusted_score` after subtraction, and character `result` equal to
 #'   `"positive"` when the adjusted score is at least the cutoff and
-#'   `"negative"` otherwise.
+#'   `"negative"` otherwise. The character column `reason_code` is `NA` for
+#'   scored specimens. For a single specimen declined with `ALL_NONDETECT`
+#'   or `NO_ACTIVE_FEATURE_DETECTED`, the score, adjusted score and result are
+#'   `NA` and `reason_code` gives the code. Other input errors and the
+#'   rejection of a batch containing a declined row follow [score_specimen()].
 #' @seealso [fix_specimen_cutoff()], [estimate_calibrator_offset()]
 #' @md
 #' @export
@@ -79,14 +83,29 @@ classify_specimen <- function(deployable, x_new, meta = NULL, detected = NULL,
          call. = FALSE)
   }
   checkmate::assert_number(run_offset, finite = TRUE)
-  score <- as.numeric(score_specimen(deployable, x_new, meta, detected, strict))
+  scored <- tryCatch(
+    score_specimen(deployable, x_new, meta, detected, strict),
+    singlesample_input_error = function(e) {
+      single <- is.null(dim(x_new)) || nrow(x_new) == 1L
+      if (single && isTRUE(e$code %in% c("ALL_NONDETECT", "NO_ACTIVE_FEATURE_DETECTED"))) {
+        return(e)
+      }
+      stop(e)
+    }
+  )
+  if (inherits(scored, "singlesample_input_error")) {
+    return(data.frame(score = NA_real_, adjusted_score = NA_real_,
+                      result = NA_character_, reason_code = scored$code))
+  }
+  score <- as.numeric(scored)
   adjusted_score <- score - run_offset
   if (any(!is.finite(adjusted_score))) {
     stop("classify_specimen: subtracting run_offset produced a non-finite score.",
          call. = FALSE)
   }
   data.frame(score = score, adjusted_score = adjusted_score,
-             result = ifelse(adjusted_score >= cutoff, "positive", "negative"))
+             result = ifelse(adjusted_score >= cutoff, "positive", "negative"),
+             reason_code = NA_character_)
 }
 
 #' Estimate a score offset from paired controls

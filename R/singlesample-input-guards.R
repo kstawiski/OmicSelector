@@ -28,6 +28,49 @@
   fallback
 }
 
+# Extract named classifier terms from the fitted model. NULL means the model
+# does not declare an active set; character(0) means it fitted no active terms.
+.ss_active_features <- function(model) {
+  if (!is.list(model)) return(NULL)
+  if (inherits(model, "lasso_std_model")) {
+    return(model$features[model$coefficients[-1L] != 0])
+  }
+  if (inherits(model, "icp_model")) {
+    return(as.character(names(model$coefficients)[model$coefficients != 0]))
+  }
+  if (inherits(model, "dro_group_model")) {
+    beta <- model$fit$beta
+    return(as.character(names(beta)[beta != 0]))
+  }
+  if (inherits(model, "coda_codacore_model")) {
+    balances <- model$balances[model$weights != 0]
+    indices <- unlist(lapply(balances, function(b) c(b$A, b$B)), use.names = FALSE)
+    return(unique(model$feature_universe[as.integer(indices)]))
+  }
+  if (inherits(model, "bal_selbal_model")) {
+    if (isTRUE(model$degenerate) || model$slope == 0) return(character())
+    return(unique(c(model$numerator, model$denominator)))
+  }
+  if (inherits(model, c("reo_singscore_model", "reo_ucell_model"))) {
+    return(c(model$up_features, if (isTRUE(model$use_down)) model$down_features))
+  }
+  if (inherits(model, "reo_metaktsp_model")) {
+    return(unique(c(model$pairs$feature_a, model$pairs$feature_b)))
+  }
+  if (inherits(model, c("reo_ktsp_model", "reo_pairratio_model", "ws_rclr_panel_model"))) {
+    return(.ss_required_features(model))
+  }
+  if (inherits(model, "ws_balance_ilr_model")) {
+    return(.ws_balance_ilr_members(model))
+  }
+  if (inherits(model, "singlesample_legacy_model") &&
+      !model$method %in% c("ws-dominance", "nc-mahalanobis",
+                           "nc-conformal-anom", "nc-isoforest")) {
+    return(model$panel)
+  }
+  model[["active_features"]]
+}
+
 .ss_guard_input <- function(X, required, caller, detected = NULL,
                             nondetect_limit = 0) {
   if (is.data.frame(X)) X <- as.matrix(X)
@@ -59,6 +102,18 @@
   if (length(empty)) {
     .ss_input_reject("ALL_NONDETECT",
                      "no finite detected required feature above the frozen nondetect limit",
+                     caller, empty)
+  }
+  invisible(signal)
+}
+
+.ss_guard_active <- function(signal, active, caller) {
+  if (is.null(active)) return(invisible(TRUE))
+  present <- intersect(active, colnames(signal))
+  empty <- which(rowSums(signal[, present, drop = FALSE]) == 0L)
+  if (length(empty)) {
+    .ss_input_reject("NO_ACTIVE_FEATURE_DETECTED",
+                     "no detected active feature above the frozen nondetect limit",
                      caller, empty)
   }
   invisible(TRUE)

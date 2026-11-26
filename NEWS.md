@@ -1,5 +1,11 @@
 # OmicSelector 2.6.11
 
+- Deployment stores the active feature set when the fitted model identifies it.
+  For `lasso-std` this is the set with nonzero coefficients. If some required
+  features are detected but none in the active set is detected, `score_specimen()`
+  raises `NO_ACTIVE_FEATURE_DETECTED`. For a single declined specimen,
+  `classify_specimen()` returns a reason code and missing scores and result.
+
 - The new `lasso-std` method stores the training means and standard deviations,
   selects the penalty by five-fold outcome-stratified cross-validation, and
   scores each specimen on the fitted log-odds scale. The package has 74

@@ -123,3 +123,17 @@ test_that("valid inputs preserve exact singleton/batch arithmetic and frozen sta
     expect_identical(rng, .Random.seed)
   }
 })
+
+test_that("the active UCell signature excludes the unused down signature", {
+  dat <- .input_guard_fixture()
+  fit <- deploy_singlesample(dat$X, dat$y, method = "reo-ucell",
+                             hp = list(k = 2L, use_down = FALSE))
+  active <- fit$model$up_features
+  expect_identical(fit$input_guard$active_features, active)
+  x <- dat$X[1L, , drop = FALSE]
+  detected <- x > 0
+  detected[, active] <- FALSE
+  expect_error(score_specimen(fit, x, detected = detected), "NO_ACTIVE_FEATURE_DETECTED")
+  detected[, active[1L]] <- TRUE
+  expect_identical(score_specimen(fit, x, detected = detected), score_specimen(fit, x))
+})

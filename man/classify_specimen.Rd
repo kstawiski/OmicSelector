@@ -52,7 +52,11 @@ classification. The default is zero.}
 A data frame in input order with \code{score} from \code{\link[=score_specimen]{score_specimen()}},
 \code{adjusted_score} after subtraction, and character \code{result} equal to
 \code{"positive"} when the adjusted score is at least the cutoff and
-\code{"negative"} otherwise.
+\code{"negative"} otherwise. The character column \code{reason_code} is \code{NA} for
+scored specimens. For a single specimen declined with \code{ALL_NONDETECT}
+or \code{NO_ACTIVE_FEATURE_DETECTED}, the score, adjusted score and result are
+\code{NA} and \code{reason_code} gives the code. Other input errors and the
+rejection of a batch containing a declined row follow \code{\link[=score_specimen]{score_specimen()}}.
 }
 \description{
 Classify specimens at the stored cutoff

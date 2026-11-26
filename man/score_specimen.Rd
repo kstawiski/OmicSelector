@@ -57,9 +57,16 @@ cohort, or test-time batch statistic is required.
 Invalid input raises a \code{singlesample_input_error} with machine-readable
 \code{code} and affected \code{rows}. Codes include \code{EMPTY_INPUT},
 \code{INVALID_FEATURE_NAMES}, \code{ALL_REQUIRED_ABSENT},
-\code{ALL_NONDETECT}, \code{NONFINITE_REQUIRED_VALUE},
-\code{EMPTY_FITTED_SUPPORT},
+\code{ALL_NONDETECT}, \code{NO_ACTIVE_FEATURE_DETECTED},
+\code{NONFINITE_REQUIRED_VALUE}, \code{EMPTY_FITTED_SUPPORT},
 \code{CONSTANT_FITTED_SUPPORT}, and \code{NO_USABLE_SUPPORT}.
+\code{ALL_NONDETECT} means no required feature is detected. If at least
+one required feature is detected but the frozen active set has no detected
+feature, scoring raises \code{NO_ACTIVE_FEATURE_DETECTED}. For lasso, the
+active set contains the features with nonzero coefficients. A feature counts
+as detected when its abundance exceeds \code{nondetect_limit} and any
+detection mask marks it TRUE. Scoring uses the supplied abundance values
+after this check.
 Required NA, NaN or infinite abundance values are rejected before scoring
 in both default and strict modes. Raw Ct missing values are converted to
 non-detects when a Ct preprocessor is attached.
