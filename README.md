@@ -44,7 +44,11 @@ stopifnot(passed)
 print(classify_specimen(frozen, x_new))
 ```
 
-`lasso-std` takes abundances greater than −1 and applies `log2(x + 1)`.
+`fit_lasso_std()` accepts finite abundances above −1 and applies `log2(x + 1)`.
+Without a preprocessor, `deploy_singlesample()` takes abundances and counts
+only values above 0 as detected by default. With a `type = "log"` preprocessor,
+pass raw log-scale signals. At the default threshold, a measured signal
+counts as detected even if its converted abundance is zero or negative.
 Pass one sample (one row) to `classify_specimen()` for its result or decline
 reason. Use `score_specimen()` to score several rows. Use the same feature
 names and measurement units as in training. If you fill in undetected values

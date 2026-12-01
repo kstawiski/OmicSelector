@@ -9,7 +9,9 @@ fit_lasso_std(X_train, y_train, hp = list(), group_train = NULL)
 \arguments{
 \item{X_train}{Numeric matrix or data frame of specimens by named features
 on the abundance scale, with finite values greater than -1. At least two
-nonconstant features must remain.}
+nonconstant features must remain. This function fits directly to those
+abundances. See \code{\link[=deploy_singlesample]{deploy_singlesample()}} for deployment detection thresholds
+and raw log-scale inputs.}
 
 \item{y_train}{Numeric or integer 0/1 outcomes, with 1 for the positive class.}
 

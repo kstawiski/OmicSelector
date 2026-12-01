@@ -10,7 +10,9 @@
 #'
 #' @param X_train Numeric matrix or data frame of specimens by named features
 #'   on the abundance scale, with finite values greater than -1. At least two
-#'   nonconstant features must remain.
+#'   nonconstant features must remain. This function fits directly to those
+#'   abundances. See [deploy_singlesample()] for deployment detection thresholds
+#'   and raw log-scale inputs.
 #' @param y_train Numeric or integer 0/1 outcomes, with 1 for the positive class.
 #' @param group_train Optional group identifiers aligned to rows of
 #'   `X_train`. A group has one outcome and stays in one fold. With

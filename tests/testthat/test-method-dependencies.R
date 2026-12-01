@@ -21,6 +21,29 @@ test_that("requirements cover all built-ins and preserve core routes", {
                   c("ai-tabpfn", x$method_id[x$family == "A"]))
 })
 
+test_that("methods with refusal records and no CPU timings report the refusal codes", {
+  codes <- c(
+    "rin-weighted-score" = "MISSING_METADATA",
+    "tech-residualized-alr" = "INSUFFICIENT_ALR_PIVOTS",
+    "nc-mahalanobis" = "MCD_DIMENSION_EXCEEDS_TRAINING_N"
+  )
+  x <- method_requirements(c(names(codes), "bal-selbal", "lasso-std"))
+  x_refused <- x[match(names(codes), x$method_id), ]
+  expect_identical(x_refused$cost_status, paste("timing refused:", codes))
+  expect_true(all(is.na(x_refused$fit_seconds)))
+  expect_identical(x$cost_status[x$method_id == "lasso-std"], "timing not yet measured")
+  expect_identical(x$cost_status[x$method_id == "bal-selbal"],
+                   "median of measured CPU timings; see the measurements attribute")
+})
+
+test_that("GPU timing provenance retains the adapter filename and SHA-256", {
+  measurements <- attr(method_requirements("tab-tabicl"), "measurements")
+  expected <- paste0("gpu_memory.py;SHA256=",
+                     "ad3ab522d61dc78155cfab5ea67e0b2a5d68593ed9f767b67a5ab3ff0e119f7c")
+  expect_identical(measurements$GPU_measurement_adapter[measurements$device == "cuda"],
+                   rep(expected, 3L))
+})
+
 test_that("availability distinguishes missing from unchecked dependencies", {
   expect_true(available_methods("ws-rclr-trimmed", python = FALSE)$available)
   local_mocked_bindings(.method_r_available = function(package) FALSE)

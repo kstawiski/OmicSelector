@@ -19,7 +19,9 @@ fit_singlesample_preprocessor(
 \item{X_raw}{Raw specimens-by-features matrix or data frame, with unique,
 non-empty column names. Counts must be numeric, finite and non-negative.
 Ct input may include character markers, which are converted to NA.
-Log-scale input must be numeric, with non-finite values for non-detects.}
+Log-scale input must be numeric. Use \code{NA}, \code{NaN} or
+\code{-Inf} for non-detects. Logical columns may contain only missing
+values in a data frame of any measurement type.}
 
 \item{type}{Measurement type: \code{"counts"}, \code{"ct"} or \code{"log"}.}
 
@@ -56,11 +58,12 @@ Ct values that are missing, non-finite, non-numeric, or at or above
 \code{ct_limit} are non-detects. Their Ct is replaced by \code{ct_limit}
 before computing \code{ct_base^(ct_limit - Ct)}, so they map to abundance 1.
 Negative finite Ct values below the limit are converted by the same formula.
-For log-scale input, each non-finite value is a non-detect. The preprocessor
-replaces it with the stored minimum finite training value across
-\code{features} minus \code{fill_offset}, then converts every value
-\eqn{x}{x} to abundance by \code{log_base^x - 1}. The detection mask
-records which values were finite before filling.
+For log-scale input, the preprocessor fills non-detects with the smallest
+finite training value across \code{features} minus \code{fill_offset}. It
+then converts each value \eqn{x}{x} to abundance by \code{log_base^x - 1}.
+The detection mask records which values were finite before filling.
+A positive infinity in a retained feature is rejected as saturation.
+Converted abundances, including the training fill value, must exceed -1.
 
 Columns outside the frozen universe are dropped. Missing frozen columns
 remain absent, without imputation. For CPM, only available frozen columns
@@ -71,9 +74,12 @@ Invalid inputs raise \code{singlesample_input_error}. Codes include
 \code{INVALID_INPUT}, \code{EMPTY_INPUT}, \code{INVALID_FEATURE_NAMES},
 \code{INVALID_PREPROCESSOR}, \code{INVALID_COUNT_VALUE} (negative counts),
 \code{NONFINITE_REQUIRED_VALUE} (non-finite frozen count values),
-\code{NONFINITE_ABUNDANCE} (conversion or count-total overflow), and
+\code{NONFINITE_ABUNDANCE} (conversion or count-total overflow),
+\code{LOG_SATURATION} (positive infinity in log-scale input),
+\code{LOG_UNDERFLOW} (converted log-scale values at or below -1), and
 \code{ALL_NONDETECT} (no finite log-scale value among the training features).
-Errors involving measurement values report affected \code{rows}.
+Conversion errors report affected row positions. If the training fill is
+too low, the error reports rows that supplied the minimum or needed the fill.
 }
 \examples{
 counts <- rbind(c(a = 10, b = 30), c(a = 6, b = 2))

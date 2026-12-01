@@ -8,7 +8,9 @@
 #' @param X_raw Raw specimens-by-features matrix or data frame, with unique,
 #'   non-empty column names. Counts must be numeric, finite and non-negative.
 #'   Ct input may include character markers, which are converted to NA.
-#'   Log-scale input must be numeric, with non-finite values for non-detects.
+#'   Log-scale input must be numeric. Use \code{NA}, \code{NaN} or
+#'   \code{-Inf} for non-detects. Logical columns may contain only missing
+#'   values in a data frame of any measurement type.
 #' @param type Measurement type: \code{"counts"}, \code{"ct"} or \code{"log"}.
 #' @param ct_limit Positive finite Ct detection limit (default 40).
 #' @param ct_base Finite exponential base greater than 1 (default 2).
@@ -28,11 +30,12 @@
 #' \code{ct_limit} are non-detects. Their Ct is replaced by \code{ct_limit}
 #' before computing \code{ct_base^(ct_limit - Ct)}, so they map to abundance 1.
 #' Negative finite Ct values below the limit are converted by the same formula.
-#' For log-scale input, each non-finite value is a non-detect. The preprocessor
-#' replaces it with the stored minimum finite training value across
-#' \code{features} minus \code{fill_offset}, then converts every value
-#' \eqn{x}{x} to abundance by \code{log_base^x - 1}. The detection mask
-#' records which values were finite before filling.
+#' For log-scale input, the preprocessor fills non-detects with the smallest
+#' finite training value across \code{features} minus \code{fill_offset}. It
+#' then converts each value \eqn{x}{x} to abundance by \code{log_base^x - 1}.
+#' The detection mask records which values were finite before filling.
+#' A positive infinity in a retained feature is rejected as saturation.
+#' Converted abundances, including the training fill value, must exceed -1.
 #'
 #' Columns outside the frozen universe are dropped. Missing frozen columns
 #' remain absent, without imputation. For CPM, only available frozen columns
@@ -43,9 +46,12 @@
 #' \code{INVALID_INPUT}, \code{EMPTY_INPUT}, \code{INVALID_FEATURE_NAMES},
 #' \code{INVALID_PREPROCESSOR}, \code{INVALID_COUNT_VALUE} (negative counts),
 #' \code{NONFINITE_REQUIRED_VALUE} (non-finite frozen count values),
-#' \code{NONFINITE_ABUNDANCE} (conversion or count-total overflow), and
+#' \code{NONFINITE_ABUNDANCE} (conversion or count-total overflow),
+#' \code{LOG_SATURATION} (positive infinity in log-scale input),
+#' \code{LOG_UNDERFLOW} (converted log-scale values at or below -1), and
 #' \code{ALL_NONDETECT} (no finite log-scale value among the training features).
-#' Errors involving measurement values report affected \code{rows}.
+#' Conversion errors report affected row positions. If the training fill is
+#' too low, the error reports rows that supplied the minimum or needed the fill.
 #'
 #' @return An S3 \code{singlesample_preprocessor} holding \code{type},
 #'   \code{features} and the conversion constants. For log-scale input these
@@ -88,12 +94,18 @@ fit_singlesample_preprocessor <- function(X_raw, type = c("counts", "ct", "log")
   }
   if (identical(type, "log")) {
     retained <- X[, features, drop = FALSE]
-    detected <- is.finite(retained)
+    detected <- .ss_log_detected(retained, caller)
     if (!any(detected)) {
       .ss_input_reject("ALL_NONDETECT", "no finite log-scale measurements in the training features",
                        caller, seq_len(nrow(X)))
     }
-    preprocessor$fill_value <- min(retained[detected]) - fill_offset
+    minimum <- min(retained[detected])
+    preprocessor$fill_value <- minimum - fill_offset
+    if (log_base^preprocessor$fill_value - 1 <= -1) {
+      bad <- which(rowSums(!detected | retained == minimum) > 0L)
+      .ss_input_reject("LOG_UNDERFLOW", "the log-scale fill must convert to an abundance greater than -1",
+                       caller, bad)
+    }
   }
   apply_singlesample_preprocessor(preprocessor, X)
   preprocessor
@@ -139,12 +151,17 @@ apply_singlesample_preprocessor <- function(preprocessor, X_raw) {
       }
     }
   } else if (identical(preprocessor$type, "log")) {
-    detected <- is.finite(X)
+    detected <- .ss_log_detected(X, caller)
     X[!detected] <- preprocessor$fill_value
     X <- preprocessor$log_base^X - 1
     bad <- which(rowSums(!is.finite(X)) > 0L)
     if (length(bad)) {
       .ss_input_reject("NONFINITE_ABUNDANCE", "log-scale conversion overflow", caller, bad)
+    }
+    bad <- which(rowSums(X <= -1) > 0L)
+    if (length(bad)) {
+      .ss_input_reject("LOG_UNDERFLOW", "log-scale conversion must yield abundances greater than -1",
+                       caller, bad)
     }
   } else {
     detected <- is.finite(X) & X < preprocessor$ct_limit
@@ -209,11 +226,27 @@ print.singlesample_preprocessor <- function(x, ...) {
   invisible(TRUE)
 }
 
+.ss_log_detected <- function(X, caller) {
+  bad <- which(rowSums(X == Inf, na.rm = TRUE) > 0L)
+  if (length(bad)) {
+    .ss_input_reject("LOG_SATURATION", "positive infinity in log-scale measurements", caller, bad)
+  }
+  is.finite(X)
+}
+
 .ss_preprocessor_matrix <- function(X, type, caller) {
   if (is.atomic(X) && is.null(dim(X))) {
     X <- matrix(X, nrow = 1L, dimnames = list(NULL, names(X)))
   }
-  if (is.data.frame(X)) X <- as.matrix(X)
+  if (is.data.frame(X)) {
+    logical_values <- vapply(X, function(column) is.logical(column) && any(!is.na(column)),
+                            logical(1L))
+    if (any(logical_values)) {
+      .ss_input_reject("INVALID_INPUT", paste("logical values in raw measurement columns:",
+                                             paste(names(X)[logical_values], collapse = ", ")), caller)
+    }
+    X <- as.matrix(X)
+  }
   if (!is.matrix(X) || !(is.numeric(X) ||
       (identical(type, "ct") && (is.character(X) || is.logical(X))) ||
       (identical(type, "log") && is.logical(X) && all(is.na(X))))) {

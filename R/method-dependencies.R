@@ -23,7 +23,9 @@
 #' @return A data frame, one row per method. Semicolon-separated dependency fields
 #'   distinguish required and optional packages. Cost columns are medians over
 #'   measured CPU timings. The `measurements` attribute contains the individual
-#'   measurements, hardware and source. Missing measurements are NA.
+#'   measurements, hardware and source. The `cost_status` column reports
+#'   documented CPU timing refusals when there are no completed CPU timings.
+#'   Missing measurements are NA.
 #' @export
 method_requirements <- function(methods = NULL, families = NULL) {
   roster <- singlesample_method_roster()
@@ -42,9 +44,18 @@ method_requirements <- function(methods = NULL, families = NULL) {
   path <- system.file("extdata", "method_costs.tsv", package = "OmicSelector")
   costs <- if (nzchar(path)) utils::read.delim(path, stringsAsFactors = FALSE) else data.frame()
   if (nrow(costs)) for (i in seq_len(nrow(x))) {
-    z <- costs[costs$method == x$method_id[i] & costs$device == "cpu" &
-                 costs$status == "complete", , drop = FALSE]
-    if (!nrow(z)) next
+    cpu <- costs[costs$method == x$method_id[i] & costs$device == "cpu", , drop = FALSE]
+    z <- cpu[cpu$status == "complete", , drop = FALSE]
+    if (!nrow(z)) {
+      refused <- cpu[cpu$status == "documented_refusal", , drop = FALSE]
+      if (nrow(refused)) {
+        codes <- .method_split(refused$error_codes)
+        x$cost_status[i] <- if (length(codes)) {
+          paste0("timing refused: ", paste(codes, collapse = ", "))
+        } else "timing refused"
+      }
+      next
+    }
     sources <- c(fit_seconds = "fit_wall_seconds", score_seconds_per_specimen = "score_median_seconds",
                  peak_memory_bytes = "fit_peak_rss_bytes", frozen_model_bytes = "frozen_model_bytes")
     for (nm in names(sources)) {

@@ -11,7 +11,7 @@ deploy_singlesample(
   meta_train = NULL,
   annotation = NULL,
   verify = TRUE,
-  nondetect_limit = 0,
+  nondetect_limit = NULL,
   preprocessor = NULL,
   group_train = NULL,
   hp = list()
@@ -36,11 +36,13 @@ signature includes an \code{annotation} argument.}
 deterministic subset for large inputs) so construction fails loudly when the
 fitted scorer is not single-sample deployable.}
 
-\item{nondetect_limit}{Finite abundance threshold, frozen at deployment
-construction. The default and minimum are -1 with a log-scale preprocessor
-and 0 otherwise. For an assay mapping undetected Ct 40 to abundance 1, use
-1. The threshold applies after preprocessing. An attached preprocessor
-also supplies its detection mask.}
+\item{nondetect_limit}{Finite abundance threshold, frozen at deployment.
+\code{NULL} uses the minimum permitted threshold of -1 with a log-scale
+preprocessor and 0 otherwise. An explicit -1 requires a log-scale
+preprocessor. Values must exceed the threshold to count as detected.
+For an assay mapping undetected Ct 40 to abundance 1, use 1.
+The threshold applies after preprocessing, along with the preprocessor's
+detection mask when supplied.}
 
 \item{preprocessor}{Optional frozen \code{singlesample_preprocessor} from
 \code{\link{fit_singlesample_preprocessor}}. The default \code{NULL}
@@ -92,7 +94,12 @@ score raise `MISSING_HEMOLYSIS_ANCHORS`. All legacy deployment adapters require
 the complete training feature universe, preserving frozen feature order.
 
 The \code{lasso-std} method returns the fitted log-odds for outcome 1.
-See \code{\link{fit_lasso_std}} for its training inputs and penalty selection.
+It applies \code{log2(x + 1)} to finite abundances greater than -1, as in
+a direct call to \code{\link{fit_lasso_std}}. Without a preprocessor, only
+abundances above the detection threshold (0 by default) count as detected.
+With a log-scale preprocessor, supply raw log-scale measurements. Finite
+signals that convert to abundances greater than -1 count as detected at the
+default threshold, including converted zeros and negative abundances.
 Deployment raises \code{EMPTY_FITTED_SUPPORT} if the fitted lasso selects
 no features.
 

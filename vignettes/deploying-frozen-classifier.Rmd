@@ -12,12 +12,14 @@ constants needed to score one sample at a time. The check compares scores
 with and without other samples and checks that scoring leaves the fitted
 model unchanged.
 
-`lasso-std` takes abundances greater than −1 and applies `log2(x + 1)`.
-For array signals already on the log2 scale, fit a `type = "log"`
-preprocessor on the training rows. It stores the feature names and uses the
-smallest detected training value minus one to fill undetected signals before
-converting them to abundance. Keep undetected measurements as `NA` in raw
-input. The attached preprocessor supplies the detection mask.
+`fit_lasso_std()` accepts finite abundances above −1 and applies `log2(x + 1)`.
+Without a preprocessor, `deploy_singlesample()` takes abundances and counts
+only values above 0 as detected by default. For raw log2 signals, fit a
+`type = "log"` preprocessor on the training rows. It fills undetected values
+with the smallest detected training value minus one before converting to
+abundance. Use `NA` for undetected measurements. At the default threshold,
+the preprocessor's mask preserves detections whose converted abundances
+are zero or negative.
 
 ```{r deployment}
 library(OmicSelector)
