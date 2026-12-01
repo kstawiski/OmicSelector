@@ -1,63 +1,102 @@
 # OmicSelector 2.6.11
 
-OmicSelector provides 74 built-in scoring methods and audits whether a frozen
-model can score one specimen independently. All existing methods, validation
-routes and outputs remain available.
+OmicSelector 2 is an R package for biomarker researchers. It fits a classifier
+on training data, fixes its cutoff and stores it with every constant needed to
+score one sample at a time. It checks that each score is independent of the
+other samples scored with it and declines a sample with none of the
+classifier's features detected.
 
 ## Quick start: core R installation
 
+Install OmicSelector v2.6.11 from GitHub.
+
 ```r
-install.packages("remotes")
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 remotes::install_github("kstawiski/OmicSelector@v2.6.11", dependencies = NA)
+```
+
+The simulated example uses `lasso-std`, which needs the suggested package
+`glmnet`. Install it with `install.packages("glmnet")` if needed.
+The `ws-rclr-trimmed` method needs no suggested package.
+
+```r
 library(OmicSelector)
 
 set.seed(2610)
-X <- matrix(rexp(41 * 30), 41, 30,
+X <- matrix(rexp(49 * 30), 49, 30,
             dimnames = list(NULL, paste0("marker", 1:30)))
 y <- rep(0:1, each = 20)
 X[21:40, 1:5] <- X[21:40, 1:5] * 3
 X_train <- X[1:40, , drop = FALSE]
-x_new <- X[41, , drop = FALSE]
-frozen <- deploy_singlesample(X_train, y, method = "ws-rclr-trimmed")
-saveRDS(frozen, "reference.rds")
-frozen <- readRDS("reference.rds")
-score_specimen(frozen, x_new, strict = TRUE)
-is_singlesample_deployable(frozen, X_train[1:8, , drop = FALSE])
+X_probe <- X[41:48, , drop = FALSE]
+x_new <- X[49, , drop = FALSE]
+
+frozen <- deploy_singlesample(X_train, y, "lasso-std")
+frozen <- fix_specimen_cutoff(frozen, X_train, y)
+model_file <- tempfile(fileext = ".rds")
+saveRDS(frozen, model_file)
+frozen <- readRDS(model_file)
+unlink(model_file)
+
+passed <- is_singlesample_deployable(frozen, X_probe)
+print(passed)
+stopifnot(passed)
+print(classify_specimen(frozen, x_new))
 ```
 
-This simulated example needs no Python or suggested R packages. The reference
-returns a signed panel score, not a disease probability. The audit checks score
-independence from companion specimens and frozen model state. Clinical
-performance and decision thresholds require validation for the intended use.
+Use the same feature names, measurement units and rules for undetected values
+as in training. If preprocessing fills in undetected values, pass the original
+detection mask as `detected` when classifying a new sample.
 See [Deploying a frozen single-sample classifier](vignettes/deploying-frozen-classifier.Rmd).
+
+To add a method, supply its fit and score functions. This example registers
+Fisher's linear discriminant with equal class priors for five simulated
+markers. The fit stores the weights and intercept. The score function uses
+those constants and the measurements from each sample.
+
+```r
+fit_fisher <- function(X_train, y_train) {
+  a <- X_train[y_train == 0, , drop = FALSE]
+  b <- X_train[y_train == 1, , drop = FALSE]
+  centered <- rbind(scale(a, scale = FALSE), scale(b, scale = FALSE))
+  pooled <- crossprod(centered) / (nrow(X_train) - 2)
+  w <- solve(pooled, colMeans(b) - colMeans(a))
+  list(panel = colnames(X_train), w = w,
+       intercept = -sum((colMeans(a) + colMeans(b)) / 2 * w))
+}
+score_fisher <- function(model, X, meta = NULL) {
+  measurements <- X[, model$panel, drop = FALSE]
+  model$intercept + rowSums(sweep(measurements, 2, model$w, "*"))
+}
+panel <- colnames(X_train)[1:5]
+train <- X_train[, panel, drop = FALSE]
+register_singlesample_method("fisher_five", fit_fisher, score_fisher,
+                             probe = list(X = train, y = y))
+fisher <- deploy_singlesample(train, y, "fisher_five")
+fisher <- fix_specimen_cutoff(fisher, train, y)
+stopifnot(is_singlesample_deployable(fisher, X_probe[, panel, drop = FALSE]))
+print(classify_specimen(fisher, x_new[, panel, drop = FALSE]))
+```
 
 ## Choosing a method
 
-Start with the reference `ws-rclr-trimmed`. In the prespecified benchmark,
-none of 48 estimable methods in the 30-unit primary synthesis improved on
-the reference after BY multiplicity correction. TabPFN had a pooled AUC
-difference of +0.0245 (95% CI +0.0060 to +0.0431), TabICL +0.0228
-(-0.0071 to +0.0526), and selbal +0.0116 (-0.0227 to +0.0460).
-Lack of a significant difference does not establish equivalence. An exploratory
-input-quality exclusion favored selbal (+0.0302; BY P = 2.68e-7), with
-98.63% of the estimate's weight from Toray. These are distinct analyses.
-Source: the R12a primary synthesis and sensitivity tables in the completed
-[paper reproduction bundle](paper/README.md).
+Use `method_requirements()` to list software and model requirements and
+`available_methods()` to check which dependencies are installed. Some methods
+also require training metadata such as kit, technology or biofluid.
 
 ```r
-requirements <- method_requirements()
-requirements[, c("method_id", "family", "r_packages", "python_modules",
-                 "model_weights", "gpu", "fit_seconds",
-                 "score_seconds_per_specimen", "peak_memory_bytes",
-                 "frozen_model_bytes", "measuring_node", "cost_status")]
-available_methods()
+methods <- c("lasso-std", "ws-rclr-trimmed", "ai-tabpfn")
+requirements <- method_requirements(methods)
+print(requirements[, c("method_id", "r_packages", "python_modules", "model_weights")])
+availability <- available_methods(methods, python = FALSE, weights = FALSE)
+print(availability[, c("method_id", "available", "reason")])
 ```
 
-PB1 costs summarize completed CPU measurements. The `measurements` attribute
-retains dataset-specific results, hardware and source information. Missing
-measurements are shown as NA. Transfer methods may require kit, technology,
-biofluid or other training metadata. Dependency availability does not replace
-these input requirements or the deployment audit.
+### Measured computing cost of selected methods
+
+The table gives median CPU measurements from completed runs, with
+dataset sizes and hardware details in the `measurements` attribute of
+`method_requirements()`.
 
 <!-- MEASURED_COSTS_START -->
 
@@ -68,29 +107,30 @@ these input requirements or the deployment audit.
 | ai-tabpfn | 751.2 | 7.855 | 1.426e+04 | 2836 | Intel(R) Xeon(R) Platinum 8380 CPU @ 2.30GHz |
 | tab-tabdpt | 15.32 | 0.5271 | 1400 | 248.6 | Intel(R) Xeon(R) Platinum 8380 CPU @ 2.30GHz |
 | tab-tabicl | 331.9 | 4.974 | 1.955e+04 | 5896 | Intel(R) Xeon(R) Platinum 8380 CPU @ 2.30GHz |
-
-These are medians over completed CPU measurement cells; dataset sizes and hardware are retained in the shipped tables.
 <!-- MEASURED_COSTS_END -->
 
 ## Full installation
 
+With OmicSelector v2.6.11 loaded, preview the dependencies for selected methods.
+
 ```r
-# Preview the required packages and checkpoints without changing the environment.
-install_method_dependencies(c("ai-tabpfn", "tab-tabdpt", "tab-tabicl"), dry_run = TRUE)
-# In a fresh R session, install every registered method's required dependencies.
-install_method_dependencies()
-# Or select methods or roster families.
-install_method_dependencies(families = "A", python = FALSE)
-available_methods()
+print(install_method_dependencies(c("ai-tabpfn", "tab-tabdpt", "tab-tabicl"),
+                                  dry_run = TRUE))
 ```
 
+Run `install_method_dependencies()` in a fresh R session after loading
+OmicSelector to install dependencies for the built-in methods. Pass
+`methods` to select individual methods or use
+`install_method_dependencies(families = "A", python = FALSE)` to install
+only R dependencies for family A. Run `available_methods()` to check the
+installation.
+
 The installer uses the `omicselector` reticulate virtual environment by default
-and reuses packages and weights already present. In later R sessions, set
+and reuses installed packages and cached weights. In later R sessions, set
 `RETICULATE_PYTHON` to that environment's interpreter before loading OmicSelector.
-Optional alternative implementations are reported separately. Other package
-features, such as the web interface and plotting, retain their documented
-suggested packages; install those with `remotes::install_github(...,
-dependencies = TRUE)` where their repositories are available.
+For suggested R packages used by other features, such as the web interface and
+plotting, use `remotes::install_github("kstawiski/OmicSelector@v2.6.11", dependencies = TRUE)`
+where their repositories are available.
 
 The release workflow builds `kstawiski/omicselector:2.6.11`. Its Dockerfile
 provides the RStudio and web-interface environment. Add selected Python-backed
@@ -205,13 +245,7 @@ Rscript analysis.R
 measured environment used the same build on all hosts. Record these variables,
 the host CPU, library versions, device and thread counts with the results.
 
-Under these matched startup settings, measured TabPFN and TabDPT scores on
-x86-64 CPU workstations, a CPU server and AVX-512 cluster nodes agreed within 8.05e-7, with zero changed
-classifications and zero AUC differences. Without matched dispatch, AVX-512
-scores differed by up to 0.030 for TabDPT and 0.0003 for TabPFN. Repeated CPU
-TabICL runs differed by up to 5.96e-7. A fixed seed alone does not guarantee
-bitwise equality across machines. These are computational checks of the
-specified environment and datasets; they do not establish clinical validity.
+Numerical reproducibility across machines also depends on these settings.
 
 TabPFN also bounds query batches using a 4 GiB float32 attention-workspace
 estimate for three dense query-by-context matrices. CPU and CUDA use the same
@@ -256,16 +290,10 @@ mlr3::lrn("classif.clr_mlp", backend = "glm", verbose = FALSE)
 
 ## Installation
 
-```r
-# Install the release described in the accompanying article
-remotes::install_github("kstawiski/OmicSelector@v2.6.9")
+Follow the [quick start](#quick-start-core-r-installation) to install
+OmicSelector v2.6.11 from GitHub.
 
-# Or install the current development version
-remotes::install_github("kstawiski/OmicSelector")
-
-# Load the package
-library(OmicSelector)
-```
+### TabDPT in v2.6.9
 
 Version 2.6.9 changes every TabDPT fit with more than 128 features. It removes
 undetermined directions and fixes arbitrary projection signs using
@@ -408,7 +436,7 @@ Run the interactive WebUI locally:
 shiny::runApp("shiny/omicselector", host = "0.0.0.0", port = 3838)
 ```
 
-Run via Docker (Shiny WebUI + RStudio Server):
+Run the Shiny WebUI and RStudio Server from the OmicSelector v2.6.11 checkout.
 
 ```bash
 docker compose up
@@ -612,7 +640,7 @@ Use the `model` parameter in `create_graph_learner()`:
 | Model | Code | Description | Strengths |
 |-------|------|-------------|-----------|
 | Random Forest | `"ranger"` | Fast RF implementation | Handles interactions, robust, default choice |
-| XGBoost | `"xgboost"` | Gradient boosting | High performance, handles missing values |
+| XGBoost | `"xgboost"` | Gradient boosting | Handles missing values |
 | LightGBM | `"lightgbm"` | Fast gradient boosting | Very fast, memory efficient |
 | Decision Tree | `"rpart"` | Single CART tree | Interpretable, fast |
 
@@ -757,24 +785,15 @@ result <- benchmark$run()
 
 # Compare performance
 print(result$performance)
-#>           learner_id classif.auc classif.acc classif.bbrier
-#> 1       anova_rf_10       0.892       0.840          0.112
-#> 2       anova_rf_20       0.901       0.850          0.098
-#> 3   mrmr_glmnet_15        0.885       0.830          0.121
-#> 4       var_svm_25        0.878       0.820          0.134
 ```
 
 ---
 
 ## Advanced Features
 
-### Phase 5: Cutting-Edge Biomarker Discovery
-
-OmicSelector includes state-of-the-art methods validated on TCGA data:
-
 #### GOF Filters for Sparse/Zero-Inflated Data
 
-Traditional filters (ANOVA, variance) miss biologically important features that are "off" in one condition but expressed in another. GOF filters detect these patterns:
+Goodness-of-fit filters test for differences in feature distributions, including differences in how often a feature is undetected.
 
 ```r
 library(OmicSelector)
@@ -789,9 +808,6 @@ learner <- pipeline$create_graph_learner(
 # Other GOF options:
 # filter = "hurdle"      # Two-part model (zero-frequency + magnitude)
 # filter = "zero_prop"   # Simple zero-proportion difference
-
-# GOF filters discovered miR-200c/miR-141 family in TCGA kidney data
-# that ANOVA missed - these are established EMT regulators in cancer
 ```
 
 #### Bayesian Hyperparameter Optimization
@@ -1045,6 +1061,8 @@ Rscript inst/bin/omicselector run --config=config.yaml
 
 ## Docker
 
+Build and run from the OmicSelector v2.6.11 checkout.
+
 ```bash
 # Build image
 docker build -f Dockerfile -t omicselector .
@@ -1078,7 +1096,7 @@ docker run -it --rm -v $(pwd):/workspace omicselector \
 | `fit_platt_scaling()` | Platt calibration |
 | `fit_isotonic_calibration()` | Isotonic regression calibration |
 
-### Phase 5: Advanced Features
+### Advanced Features
 
 | Module | Description |
 |--------|-------------|

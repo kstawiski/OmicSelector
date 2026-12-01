@@ -7,58 +7,53 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-Fit the reference scorer on training data, save it, and score a new specimen.
-The example uses simulated abundances and needs only OmicSelector's core R
-Imports. Rendering this document also needs knitr and rmarkdown.
+Fit a classifier on training data, fix its cutoff and save it with the
+constants needed to score one sample at a time. The check compares scores
+with and without other samples and checks that scoring leaves the fitted
+model unchanged.
 
-```{r reference}
+```{r deployment}
 library(OmicSelector)
+
 set.seed(2610)
-X <- matrix(rexp(41 * 30), 41, 30,
+X <- matrix(rexp(49 * 30), 49, 30,
             dimnames = list(NULL, paste0("marker", 1:30)))
 y <- rep(0:1, each = 20)
 X[21:40, 1:5] <- X[21:40, 1:5] * 3
 X_train <- X[1:40, , drop = FALSE]
-x_new <- X[41, , drop = FALSE]
-frozen <- deploy_singlesample(X_train, y, method = "ws-rclr-trimmed")
+X_probe <- X[41:48, , drop = FALSE]
+x_new <- X[49, , drop = FALSE]
+
+if (requireNamespace("glmnet", quietly = TRUE)) {
+  frozen <- deploy_singlesample(X_train, y, "lasso-std")
+} else {
+  frozen <- deploy_singlesample(X_train, y, "ws-rclr-trimmed")
+}
+frozen <- fix_specimen_cutoff(frozen, X_train, y)
 model_file <- tempfile(fileext = ".rds")
 saveRDS(frozen, model_file)
 frozen <- readRDS(model_file)
-score_specimen(frozen, x_new, strict = TRUE)
-stopifnot(is_singlesample_deployable(frozen, X_train[1:8, , drop = FALSE]))
 unlink(model_file)
+
+passed <- is_singlesample_deployable(frozen, X_probe)
+print(passed)
+stopifnot(passed)
+print(classify_specimen(frozen, x_new))
 ```
 
-The score is a signed panel score, not a calibrated disease probability.
-Training fixes the features and weights. Scoring uses the incoming specimen
-and that frozen state. Keep the feature names, measurement units, assay
-conversion and non-detect policy consistent with training. Use the existing
-frozen preprocessor for counts or Ct measurements when needed.
-
-The audit checks that a specimen's score does not depend on companion specimens
-and that scoring leaves the model unchanged. It does not establish clinical
-performance or a diagnostic threshold.
+`lasso-std` needs the suggested package glmnet. The `ws-rclr-trimmed`
+method needs only the core installation. Use the same feature names,
+measurement units and rules for undetected values as in training. If
+preprocessing fills in undetected values, pass the original detection mask
+as `detected`. The classifier declines a sample when none of its features
+is detected.
 
 ```{r requirements}
 method_requirements("ws-rclr-trimmed")
 available_methods("ws-rclr-trimmed", python = FALSE)
-install_method_dependencies(c("ai-tabpfn", "tab-tabicl"), dry_run = TRUE)
+print(install_method_dependencies(c("ai-tabpfn", "tab-tabicl"), dry_run = TRUE))
 ```
 
-Use `method_requirements()` to compare required software and recorded PB1 costs.
-The `measurements` attribute retains the individual datasets, measuring node,
-CPU, device and settings. Missing timings mean unmeasured or unsuccessful;
-they do not mean zero cost. Runtime also depends on panel and training-set size.
-
-To add a method, run its printed `install_command`. Run the Python installer
-in a fresh R session. In later sessions set `RETICULATE_PYTHON` to the virtual
-environment's interpreter before loading OmicSelector. Python-trained methods
-that export plain R parameters can retain their existing R scoring routes.
-Foundation models need their recorded Python backend and weights at deployment.
-
-The benchmark found no method with a statistically significant improvement over
-the reference under the prespecified comparison. This does not establish equal
-performance between methods. Choose a method that fits the assay, available
-metadata and deployment resources, then validate its performance for the
-intended setting. The release's `paper/` reproduction folder records the
-analysis and source tables when the completed R16 bundle is included.
+Run the installer in a fresh R session with OmicSelector loaded. In later
+sessions, set `RETICULATE_PYTHON` to the virtual environment's interpreter
+before loading OmicSelector.
