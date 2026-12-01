@@ -342,9 +342,9 @@ score_specimen <- function(deployable, x_new, meta = NULL, detected = NULL,
 #'
 #' @description
 #' User-facing wrapper over \code{\link{singlesample_is_row_equivariant}}. Supply
-#' representative probe rows in \code{X_probe}; the check asks whether each
-#' specimen's singleton score equals the same row's score inside a batch, with
-#' the model state unchanged during scoring.
+#' representative probe rows in \code{X_probe}; the check scores the first, the
+#' last and a few random probe rows alone and compares each score with the same
+#' row's score inside batches, with the model state unchanged during scoring.
 #'
 #' @param deployable A \code{singlesample_deployable} object from
 #'   \code{\link{deploy_singlesample}}.
@@ -355,10 +355,10 @@ score_specimen <- function(deployable, x_new, meta = NULL, detected = NULL,
 #'   is attached. Ct verification shifts detected extreme neighbours down by
 #'   \code{log(1e6) / log(ct_base)} cycles, preserving non-detects. Log-scale
 #'   verification shifts finite extreme neighbours by
-#'   \code{log(1e6) / log(log_base)} on the log scale. Without a
-#'   preprocessor, extreme neighbours are multiplied by 1e6; for
-#'   \code{lasso-std} only their positive values are, so inputs above -1 stay
-#'   valid.
+#'   \code{log(1e6) / log(log_base)} on the log scale, downwards for values
+#'   near the overflow limit. Without a preprocessor, extreme neighbours are
+#'   multiplied by 1e6; for \code{lasso-std}, \code{x + 1} is multiplied by
+#'   1e6 (divided near the overflow limit), so inputs above -1 stay above -1.
 #'
 #' @return \code{TRUE} when the probe check passes, otherwise \code{FALSE}.
 #' @export
@@ -386,14 +386,19 @@ is_singlesample_deployable <- function(deployable, X_probe = NULL, meta = NULL) 
   )
 }
 
-# Without a preprocessor the check multiplies extreme neighbours by 1e6. A valid
-# lasso-std input in (-1, 0] would then fall below -1, so for lasso-std only
-# positive values are scaled; zeros, negative values and NA stay unchanged.
+# Without a preprocessor the check multiplies extreme neighbours by 1e6, which
+# can take a valid negative lasso-std input (above -1) to -1 or below. For
+# lasso-std the neighbours are scaled on the x + 1 scale instead, so every
+# finite value moves and stays above -1; values that would overflow are divided.
 .ss_method_extreme_transform <- function(method_id) {
-  if (!identical(method_id, "lasso-std")) return(NULL)
+  if (!identical(unname(as.character(method_id)), "lasso-std")) return(NULL)
   function(X) {
-    positive <- !is.na(X) & X > 0
-    X[positive] <- X[positive] * 1e6
+    finite <- is.finite(X)
+    shifted <- X[finite] + 1
+    big <- shifted > .Machine$double.xmax / 1e6
+    shifted[big] <- shifted[big] / 1e6
+    shifted[!big] <- shifted[!big] * 1e6
+    X[finite] <- shifted - 1
     X
   }
 }

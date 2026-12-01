@@ -16,10 +16,10 @@ panel or validation surface. Supply raw measurements when a preprocessor
 is attached. Ct verification shifts detected extreme neighbours down by
 \code{log(1e6) / log(ct_base)} cycles, preserving non-detects. Log-scale
 verification shifts finite extreme neighbours by
-\code{log(1e6) / log(log_base)} on the log scale. Without a
-preprocessor, extreme neighbours are multiplied by 1e6; for
-\code{lasso-std} only their positive values are, so inputs above -1 stay
-valid.}
+\code{log(1e6) / log(log_base)} on the log scale, downwards for values
+near the overflow limit. Without a preprocessor, extreme neighbours are
+multiplied by 1e6; for \code{lasso-std}, \code{x + 1} is multiplied by
+1e6 (divided near the overflow limit), so inputs above -1 stay above -1.}
 
 \item{meta}{Optional metadata aligned to the probe specimens.}
 }
@@ -28,7 +28,7 @@ valid.}
 }
 \description{
 User-facing wrapper over \code{\link{singlesample_is_row_equivariant}}. Supply
-representative probe rows in \code{X_probe}; the check asks whether each
-specimen's singleton score equals the same row's score inside a batch, with
-the model state unchanged during scoring.
+representative probe rows in \code{X_probe}; the check scores the first, the
+last and a few random probe rows alone and compares each score with the same
+row's score inside batches, with the model state unchanged during scoring.
 }

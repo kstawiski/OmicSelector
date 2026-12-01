@@ -120,13 +120,21 @@ test_that("lasso deployment check keeps valid inputs between -1 and 0 in range",
   expect_true(fit$verified)
   expect_true(is_singlesample_deployable(fit, X[1:12, ]))
 
-  transform <- OmicSelector:::.ss_method_extreme_transform("lasso-std")
-  neighbours <- rbind(c(-0.5, 0, 2, NA), c(3, -0.999, 0.5, 1))
+  named <- deploy_singlesample(X, y, c(selected = "lasso-std"))
+  expect_true(named$verified)
+  expect_true(is_singlesample_deployable(named, X[1:12, ]))
+
+  transform <- OmicSelector:::.ss_method_extreme_transform(c(selected = "lasso-std"))
+  neighbours <- rbind(c(-0.5, 0, 2, NA), c(1e303, -0.999, -5e-7, 1))
   dimnames(neighbours) <- list(c("a", "b"), paste0("f", 1:4))
-  expected <- neighbours
-  expected[!is.na(neighbours) & neighbours > 0] <-
-    neighbours[!is.na(neighbours) & neighbours > 0] * 1e6
-  expect_identical(transform(neighbours), expected)
+  out <- transform(neighbours)
+  expect_identical(dimnames(out), dimnames(neighbours))
+  expect_true(is.na(out["a", "f4"]))
+  finite <- !is.na(neighbours)
+  expect_true(all(is.finite(out[finite]) & out[finite] > -1))
+  expect_true(all(out[finite] != neighbours[finite]))
+  expect_equal(out["a", "f1"], 0.5 * 1e6 - 1)
+  expect_equal(out["b", "f1"], 1e303 / 1e6)
   expect_null(OmicSelector:::.ss_method_extreme_transform("tsp"))
 })
 
