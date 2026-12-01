@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use OmicSelector, please cite it as below."
+type: software
+title: "OmicSelector: Biomarker Discovery with Specimen-Local Scoring Audits and Grouped Validation"
+version: 2.6.11
+date-released: 2026-12-01
+license: MIT
+repository-code: "https://github.com/kstawiski/OmicSelector"
+url: "https://kstawiski.github.io/OmicSelector/"
+authors:
+  - family-names: Stawiski
+    given-names: Konrad
+    email: konrad.stawiski@umed.lodz.pl
+    orcid: "https://orcid.org/0000-0002-6550-3384"
+  - family-names: Kaszkowiak
+    given-names: Marcin
+  - family-names: Mikulski
+    given-names: Damian
+abstract: >-
+  A toolkit for biomarker discovery from high-dimensional omics data. Enforces
+  nested cross-validation with leakage-resistant feature selection, computes
+  feature stability metrics, and provides multi-objective signature selection.
+  Built on the mlr3 ecosystem for reproducible machine learning pipelines.
+  Supports multi-omics integration, frozen batch-effect correction, model
+  calibration, provenance-aware validation gates, within-sample biomarker panel
+  methods, and SHAP-based interpretability.
+keywords:
+  - biomarker discovery
+  - omics
+  - machine learning
+  - R
