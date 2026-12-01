@@ -16,7 +16,10 @@ panel or validation surface. Supply raw measurements when a preprocessor
 is attached. Ct verification shifts detected extreme neighbours down by
 \code{log(1e6) / log(ct_base)} cycles, preserving non-detects. Log-scale
 verification shifts finite extreme neighbours by
-\code{log(1e6) / log(log_base)} on the log scale.}
+\code{log(1e6) / log(log_base)} on the log scale. Without a
+preprocessor, extreme neighbours are multiplied by 1e6; for
+\code{lasso-std} only their positive values are, so inputs above -1 stay
+valid.}
 
 \item{meta}{Optional metadata aligned to the probe specimens.}
 }

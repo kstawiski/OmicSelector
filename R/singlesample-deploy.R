@@ -240,7 +240,10 @@ deploy_singlesample <- function(X_train, y_train,
       .singlesample_deploy_score(deployable, X, meta)
     }
     if (is.null(preprocessor)) {
-      singlesample_assert_row_equivariant(score_fun, model, probe$X, probe$meta)
+      singlesample_assert_row_equivariant(
+        score_fun, model, probe$X, probe$meta,
+        extreme_transform = .ss_method_extreme_transform(method)
+      )
     } else {
       # Snapshot the whole deployable, including the frozen preprocessor.
       singlesample_assert_row_equivariant(
@@ -352,7 +355,10 @@ score_specimen <- function(deployable, x_new, meta = NULL, detected = NULL,
 #'   is attached. Ct verification shifts detected extreme neighbours down by
 #'   \code{log(1e6) / log(ct_base)} cycles, preserving non-detects. Log-scale
 #'   verification shifts finite extreme neighbours by
-#'   \code{log(1e6) / log(log_base)} on the log scale.
+#'   \code{log(1e6) / log(log_base)} on the log scale. Without a
+#'   preprocessor, extreme neighbours are multiplied by 1e6; for
+#'   \code{lasso-std} only their positive values are, so inputs above -1 stay
+#'   valid.
 #'
 #' @return \code{TRUE} when the probe check passes, otherwise \code{FALSE}.
 #' @export
@@ -374,7 +380,22 @@ is_singlesample_deployable <- function(deployable, X_probe = NULL, meta = NULL) 
     deployable$model <- model
     .singlesample_deploy_score(deployable, X, meta)
   }
-  singlesample_is_row_equivariant(score_fun, deployable$model, X_probe, meta)
+  singlesample_is_row_equivariant(
+    score_fun, deployable$model, X_probe, meta,
+    extreme_transform = .ss_method_extreme_transform(deployable$method_id)
+  )
+}
+
+# Without a preprocessor the check multiplies extreme neighbours by 1e6. A valid
+# lasso-std input in (-1, 0] would then fall below -1, so for lasso-std only
+# positive values are scaled; zeros, negative values and NA stay unchanged.
+.ss_method_extreme_transform <- function(method_id) {
+  if (!identical(method_id, "lasso-std")) return(NULL)
+  function(X) {
+    positive <- !is.na(X) & X > 0
+    X[positive] <- X[positive] * 1e6
+    X
+  }
 }
 
 #' Print a single-sample deployment object

@@ -107,6 +107,29 @@ test_that("lasso retains the reference grouped binomial fit and scores one row a
                                 group_train = rownames(X)), ungrouped)
 })
 
+test_that("lasso deployment check keeps valid inputs between -1 and 0 in range", {
+  skip_if_not_installed("glmnet")
+  set.seed(20261201L)
+  y <- rep(0:1, each = 40)
+  X <- matrix(rexp(80 * 6, rate = 0.2), 80, 6,
+              dimnames = list(paste0("s", seq_along(y)), paste0("f", 1:6)))
+  X[y == 1, 1:2] <- X[y == 1, 1:2] * 3
+  X[, "f5"] <- -0.5
+  X[seq(1L, 80L, 2L), "f3"] <- -0.5
+  fit <- deploy_singlesample(X, y, "lasso-std")
+  expect_true(fit$verified)
+  expect_true(is_singlesample_deployable(fit, X[1:12, ]))
+
+  transform <- OmicSelector:::.ss_method_extreme_transform("lasso-std")
+  neighbours <- rbind(c(-0.5, 0, 2, NA), c(3, -0.999, 0.5, 1))
+  dimnames(neighbours) <- list(c("a", "b"), paste0("f", 1:4))
+  expected <- neighbours
+  expected[!is.na(neighbours) & neighbours > 0] <-
+    neighbours[!is.na(neighbours) & neighbours > 0] * 1e6
+  expect_identical(transform(neighbours), expected)
+  expect_null(OmicSelector:::.ss_method_extreme_transform("tsp"))
+})
+
 test_that("deployment refuses a lasso with only an intercept", {
   skip_if_not_installed("glmnet")
   set.seed(123L)
