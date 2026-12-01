@@ -12,6 +12,13 @@ constants needed to score one sample at a time. The check compares scores
 with and without other samples and checks that scoring leaves the fitted
 model unchanged.
 
+`lasso-std` takes abundances greater than −1 and applies `log2(x + 1)`.
+For array signals already on the log2 scale, fit a `type = "log"`
+preprocessor on the training rows. It stores the feature names and uses the
+smallest detected training value minus one to fill undetected signals before
+converting them to abundance. Keep undetected measurements as `NA` in raw
+input. The attached preprocessor supplies the detection mask.
+
 ```{r deployment}
 library(OmicSelector)
 
@@ -20,12 +27,18 @@ X <- matrix(rexp(49 * 30), 49, 30,
             dimnames = list(NULL, paste0("marker", 1:30)))
 y <- rep(0:1, each = 20)
 X[21:40, 1:5] <- X[21:40, 1:5] * 3
+has_glmnet <- requireNamespace("glmnet", quietly = TRUE)
+if (has_glmnet) {
+  X <- log2(X + 1)
+  X[c(1, 41, 49), 30] <- NA_real_
+}
 X_train <- X[1:40, , drop = FALSE]
 X_probe <- X[41:48, , drop = FALSE]
 x_new <- X[49, , drop = FALSE]
 
-if (requireNamespace("glmnet", quietly = TRUE)) {
-  frozen <- deploy_singlesample(X_train, y, "lasso-std")
+if (has_glmnet) {
+  prep <- fit_singlesample_preprocessor(X_train, type = "log")
+  frozen <- deploy_singlesample(X_train, y, "lasso-std", preprocessor = prep)
 } else {
   frozen <- deploy_singlesample(X_train, y, "ws-rclr-trimmed")
 }
@@ -42,11 +55,12 @@ print(classify_specimen(frozen, x_new))
 ```
 
 `lasso-std` needs the suggested package glmnet. The `ws-rclr-trimmed`
-method needs only the core installation. Use the same feature names,
-measurement units and rules for undetected values as in training. If
-preprocessing fills in undetected values, pass the original detection mask
-as `detected`. The classifier declines a sample when none of its features
-is detected.
+method needs only the core installation. Use the same feature names and
+measurement units as in training. If you fill in undetected values outside the
+frozen preprocessor, pass the original detection mask as `detected`.
+
+Pass one sample (one row) to `classify_specimen()`. It gives a reason when no
+classifier feature is detected. Use `score_specimen()` to score several rows.
 
 ```{r requirements}
 method_requirements("ws-rclr-trimmed")

@@ -19,8 +19,8 @@ classify_specimen(
 
 \item{x_new}{A single named numeric vector, or a numeric matrix/data frame
 with one or more specimen rows and feature columns. With an attached
-preprocessor, supply raw counts or Ct values; Ct character markers are
-accepted and converted to non-detects.}
+preprocessor, supply raw counts, Ct values or log-scale measurements.
+Ct character markers are accepted and converted to non-detects.}
 
 \item{meta}{Optional per-specimen metadata, one row per row of \code{x_new}.
 Legacy metadata routes require their training metadata field (kit, biofluid,

@@ -44,9 +44,11 @@ stopifnot(passed)
 print(classify_specimen(frozen, x_new))
 ```
 
-Use the same feature names, measurement units and rules for undetected values
-as in training. If preprocessing fills in undetected values, pass the original
-detection mask as `detected` when classifying a new sample.
+`lasso-std` takes abundances greater than −1 and applies `log2(x + 1)`.
+Pass one sample (one row) to `classify_specimen()` for its result or decline
+reason. Use `score_specimen()` to score several rows. Use the same feature
+names and measurement units as in training. If you fill in undetected values
+outside the frozen preprocessor, pass the original detection mask as `detected`.
 See [Deploying a frozen single-sample classifier](vignettes/deploying-frozen-classifier.Rmd).
 
 To add a method, supply its fit and score functions. This example registers
@@ -137,13 +139,26 @@ provides the RStudio and web-interface environment. Add selected Python-backed
 methods with the same installer inside a persistent container and retain the
 virtual environment and weight caches. See [Dockerfile](Dockerfile).
 
+### TabDPT in v2.6.9
+
+Version 2.6.9 changes every TabDPT fit with more than 128 features. It removes
+undetermined directions and fixes arbitrary projection signs using
+exact float64 CPU SVD and a positive largest-absolute-loading convention.
+Only numerically determined directions are retained, up to 128. The fitted
+classifier records `projection_rank`, `projection_q`, `projection_rank_tolerance`,
+`projection_min_retained_ratio` and `projection_sign_min_margin`, the smallest gap
+between the two largest absolute loadings in any retained direction. A zero
+margin marks a tie. Fits with at most 128 features, TabPFN and TabICL keep their
+existing paths.
+
 ---
 
 ## Testing and continuous integration
 
-Correctness is enforced by a `testthat` suite that runs on every push through
-GitHub Actions (`R-CMD-check`, badge above). The suite covers the pipeline, the
-nested-CV leakage guarantees, feature-stability metrics, calibration, batch
+The `R-CMD-check` GitHub Actions workflow runs the `testthat` suite
+on release tag pushes and pull requests targeting the main or master branch.
+The suite covers the pipeline, nested-CV leakage guarantees,
+feature-stability metrics, calibration, batch
 correction, multi-omics integration, and the single-sample scoring roster. Run
 it locally with:
 
@@ -288,23 +303,6 @@ ratio_fit <- train_ratio_cnn(
 mlr3::lrn("classif.clr_mlp", backend = "glm", verbose = FALSE)
 ```
 
-## Installation
-
-Follow the [quick start](#quick-start-core-r-installation) to install
-OmicSelector v2.6.11 from GitHub.
-
-### TabDPT in v2.6.9
-
-Version 2.6.9 changes every TabDPT fit with more than 128 features. It removes
-undetermined directions and fixes arbitrary projection signs using
-exact float64 CPU SVD and a positive largest-absolute-loading convention.
-Only numerically determined directions are retained, up to 128. The fitted
-classifier records `projection_rank`, `projection_q`, `projection_rank_tolerance`,
-`projection_min_retained_ratio` and `projection_sign_min_margin`, the smallest gap
-between the two largest absolute loadings in any retained direction. A zero
-margin marks a tie. Fits with at most 128 features, TabPFN and TabICL keep their
-existing paths.
-
 ---
 
 ## Data Format
@@ -376,11 +374,11 @@ pipeline <- OmicPipeline$new(
 # Features are automatically namespaced: rna::gene_1, mirna::miR_1, etc.
 ```
 
----
+### Nested cross-validation
 
-## Quick Start
+Use `my_data` from the simulated data example above.
 
-### Step 1: Create Pipeline
+#### Step 1: Create Pipeline
 
 ```r
 library(OmicSelector)
@@ -394,7 +392,7 @@ pipeline <- OmicPipeline$new(
 #> OmicPipeline created: 100 samples, 50 features, target='outcome'
 ```
 
-### Step 2: Create GraphLearner
+#### Step 2: Create GraphLearner
 
 ```r
 # Create a learner with embedded feature selection
@@ -405,7 +403,7 @@ learner <- pipeline$create_graph_learner(
 )
 ```
 
-### Step 3: Run Nested Cross-Validation
+#### Step 3: Run Nested Cross-Validation
 
 ```r
 # Create benchmark service
@@ -425,6 +423,8 @@ result <- benchmark$run()
 # View results
 print(result)
 ```
+
+Use `os_make_benchmark_folds(y, group_id, k = 5L, seed = 101L)` with the archived row order and seed to reproduce the benchmark partitions. It shuffles groups within outcome and assigns them round-robin. `os_make_grouped_stratified_folds()` retains its existing row-count balancing algorithm and produces different partitions.
 
 ---
 
@@ -729,7 +729,7 @@ learner <- pipeline$create_graph_learner(
   oversample = NULL,          # NULL (none), "smote", or "rose"
 
   # Batch Effect Correction
-  batch_correct = FALSE       # TRUE to apply FrozenComBat (requires batch column)
+  batch_correct = FALSE       # TRUE adjusts known batches inside CV (requires batch column)
 )
 ```
 
@@ -870,7 +870,6 @@ ensemble$fit(task, seed = 42)
 stable <- ensemble$get_feature_importance(30)
 
 # Features with >90% selection frequency are highly reproducible
-# TCGA validation found 6 biomarkers with 100% stability
 ```
 
 #### SMOTE for Imbalanced Data
@@ -955,6 +954,11 @@ calibrated_probs <- calibrator(new_probabilities)
 ```
 
 ### Batch Correction (FrozenComBat)
+
+Within each cross-validation split, `batch_correct = TRUE` fits FrozenComBat
+on the training rows and adjusts batches represented there. Batches first seen
+during validation or prediction remain unadjusted. Use `deploy_singlesample()`
+to score a new sample on its own.
 
 ```r
 # Include batch information in pipeline
@@ -1092,7 +1096,7 @@ docker run -it --rm -v $(pwd):/workspace omicselector \
 
 | Module | Description |
 |--------|-------------|
-| `FrozenComBat` | Batch correction with frozen parameters |
+| `FrozenComBat` | Adjusts batches represented in training during [cross-validation](#batch-correction-frozencombat) |
 | `fit_platt_scaling()` | Platt calibration |
 | `fit_isotonic_calibration()` | Isotonic regression calibration |
 
@@ -1165,7 +1169,3 @@ Department of Biostatistics and Translational Medicine, Medical University of Lo
 - [Documentation](https://kstawiski.github.io/OmicSelector/)
 - [Issues & Bug Reports](https://github.com/kstawiski/OmicSelector/issues)
 - [Source Code](https://github.com/kstawiski/OmicSelector)
-
-### Reproducing the benchmark folds
-
-Use `os_make_benchmark_folds(y, group_id, k = 5L, seed = 101L)` with the archived row order and seed to reproduce the benchmark partitions. It shuffles groups within outcome and assigns them round-robin. `os_make_grouped_stratified_folds()` retains its existing row-count balancing algorithm and produces different partitions.
