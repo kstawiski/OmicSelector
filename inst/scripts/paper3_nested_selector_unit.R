@@ -79,6 +79,14 @@ suppressPackageStartupMessages({
   )
 }
 
+.selector_task_methods <- function() {
+  methods <- setdiff(singlesample_selector_candidates(), "lasso-std")
+  if (length(methods) != 33L || !identical(methods[[1L]], "ws-rclr-trimmed")) {
+    stop("The installed package does not expose the frozen 33-route selector bank.")
+  }
+  methods
+}
+
 .selector_task_main <- function(args = commandArgs(trailingOnly = TRUE)) {
   opt <- .selector_task_args(args)
   code_provenance <- .selector_task_code_provenance()
@@ -131,10 +139,7 @@ suppressPackageStartupMessages({
   )
   if (!all(outer_validation$pass)) stop("Outer grouped folds failed validation.")
 
-  methods <- singlesample_selector_candidates()
-  if (length(methods) != 33L || !identical(methods[[1L]], "ws-rclr-trimmed")) {
-    stop("The installed package does not expose the frozen 33-route selector bank.")
-  }
+  methods <- .selector_task_methods()
   prediction_rows <- audit_rows <- route_rows <- states <- list()
   inner_candidate_fit_count <- 0L
   outer_candidate_refit_count <- 0L

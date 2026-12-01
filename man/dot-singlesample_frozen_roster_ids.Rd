@@ -2,20 +2,15 @@
 % Please edit documentation in R/singlesample-method-roster.R
 \name{.singlesample_frozen_roster_ids}
 \alias{.singlesample_frozen_roster_ids}
-\title{Frozen Amendment #4 roster identifiers}
+\title{Built-in method roster identifiers}
 \usage{
 .singlesample_frozen_roster_ids()
 }
 \value{
-Character vector of 73 method identifiers.
+Character vector of 74 method identifiers.
 }
 \description{
-Independent enumeration of the 73 pre-specified method identifiers,
-transcribed from the prespecification (SAP Amendment #4 sections 4.1-4.4 and
-the round-2 survey, section B; plus Amendment #5's `lrt-tcopula`). Kept
-separate from the shipped manifest so a
-completeness test can assert the manifest implements exactly this frozen set
-(`setequal`): editing the CSV without editing this vector (or vice versa)
-fails the gate.
+Independent enumeration of the 74 built-in method identifiers. A completeness
+test compares this list with the shipped manifest.
 }
 \keyword{internal}

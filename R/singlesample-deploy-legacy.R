@@ -135,10 +135,12 @@
       .ss_legacy_hemo(X, meta, model$hemo_anchors)$score))
 }
 
-.ss_legacy_score <- function(model, X, meta) {
+.ss_legacy_score <- function(model, X, meta, signal = NULL, active = NULL,
+                             caller = "score_specimen") {
   meta <- .ss_legacy_meta(model$method, meta, nrow(X), model$metadata_schema)$meta
   if (model$method == "hemolysis-resid") .ss_legacy_hemo(X, meta, model$hemo_anchors)
-  .ss_guard_required(model$feature_universe, colnames(X), "score_specimen")
+  .ss_guard_required(model$feature_universe, colnames(X), caller)
+  .ss_guard_active(signal, active, caller)
   X <- X[, model$feature_universe, drop = FALSE]
   method <- model$method
   fit <- model$fit

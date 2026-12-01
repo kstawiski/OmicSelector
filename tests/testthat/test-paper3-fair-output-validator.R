@@ -449,7 +449,7 @@ test_that("skeletal all-ineligible science is rejected before inference", {
   dir.create(result)
   on.exit(unlink(td, recursive = TRUE), add = TRUE)
   methods <- data.table::as.data.table(singlesample_method_roster())[
-    estimand == "within"
+    estimand == "within" & method_id != "lasso-std"
   ]
   units <- data.table::data.table(
     unit_id = sprintf("u%02d", seq_len(34L)), outer_k = 3L,

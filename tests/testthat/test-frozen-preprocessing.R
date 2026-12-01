@@ -258,3 +258,193 @@ test_that("domain-specific extreme probes still detect batch coupling", {
   expect_error(singlesample_assert_row_equivariant(local_score, NULL, X,
                extreme_transform = 1), "NULL or a function")
 })
+
+test_that("log-scale preprocessing freezes the fill value and preserves detection", {
+  X <- rbind(s1 = c(a = -1, b = NA, extra = -100),
+             s2 = c(a = NaN, b = 0, extra = -200),
+             s3 = c(a = NA, b = -Inf, extra = Inf))
+  prep <- fit_singlesample_preprocessor(X, "log", features = c("b", "a"))
+  expect_identical(prep$log_base, 2)
+  expect_identical(prep$fill_value, -2)
+  prep <- unserialize(serialize(prep, NULL))
+  filled <- rbind(s1 = c(b = -2, a = -1), s2 = c(b = 0, a = -2),
+                  s3 = c(b = -2, a = -2))
+  expected <- list(abundance = 2^filled - 1,
+                   detected = is.finite(X[, c("b", "a")]))
+  expect_identical(apply_singlesample_preprocessor(prep, X), expected)
+  expect_identical(apply_singlesample_preprocessor(prep, as.data.frame(X)), expected)
+  expect_identical(apply_singlesample_preprocessor(prep, X[, 3:1]), expected)
+  for (i in seq_len(nrow(X))) {
+    expect_identical(apply_singlesample_preprocessor(prep, X[i, , drop = FALSE]),
+                     lapply(expected, function(m) m[i, , drop = FALSE]))
+  }
+  partial <- apply_singlesample_preprocessor(prep, c(extra = -500, a = -3))
+  expect_identical(colnames(partial$abundance), "a")
+  expect_identical(as.numeric(partial$abundance), -0.875)
+  expect_true(partial$detected[1, 1])
+  blank <- apply_singlesample_preprocessor(prep, c(a = NA, b = NA))
+  expect_identical(as.numeric(blank$abundance), rep(-0.75, 2))
+  expect_false(any(blank$detected))
+  other <- fit_singlesample_preprocessor(X, "log", features = c("b", "a"),
+                                         log_base = 10, fill_offset = 0)
+  expect_identical(other$fill_value, -1)
+  expect_identical(as.numeric(apply_singlesample_preprocessor(other, X[1, ])$abundance),
+                   rep(10^-1 - 1, 2))
+  expect_output(print(prep), "log base: 2; fill value: -2")
+})
+
+test_that("log-scale preprocessing rejects invalid input with coded errors", {
+  X <- rbind(c(a = 1, b = 2), c(a = 3, b = 4))
+  prep <- fit_singlesample_preprocessor(X, "log")
+  for (base in list(NA_real_, Inf, 1, -2, "2", c(2, 10))) {
+    .frozen_expect_code(fit_singlesample_preprocessor(X, "log", log_base = base),
+                        "INVALID_PREPROCESSOR")
+  }
+  for (offset in list(NA_real_, Inf, -1, "1", c(0, 1))) {
+    .frozen_expect_code(fit_singlesample_preprocessor(X, "log", fill_offset = offset),
+                        "INVALID_PREPROCESSOR")
+  }
+  .frozen_expect_code(fit_singlesample_preprocessor(cbind(X, none = NA_real_), "log",
+                                                    features = "none"),
+                      "ALL_NONDETECT", 1:2)
+  .frozen_expect_code(fit_singlesample_preprocessor(X, "log", features = "unknown"),
+                      "INVALID_FEATURE_NAMES")
+  .frozen_expect_code(apply_singlesample_preprocessor(prep, c(a = "1", b = "ND")),
+                      "INVALID_INPUT")
+  .frozen_expect_code(apply_singlesample_preprocessor(prep, unname(X)),
+                      "INVALID_FEATURE_NAMES")
+  .frozen_expect_code(apply_singlesample_preprocessor(prep, replace(X, 2L, 1024)),
+                      "NONFINITE_ABUNDANCE", 2L)
+  prep$fill_value <- NA_real_
+  .frozen_expect_code(apply_singlesample_preprocessor(prep, X), "INVALID_PREPROCESSOR")
+})
+
+test_that("log conversion rejects an unusable fill and names underflow rows", {
+  X <- rbind(c(a = -53, b = 1), c(a = -51, b = NA), c(a = 1, b = 2))
+  .frozen_expect_code(fit_singlesample_preprocessor(X, "log"), "LOG_UNDERFLOW", 1:2)
+  .frozen_expect_code(fit_singlesample_preprocessor(X[-2, ], "log"),
+                      "LOG_UNDERFLOW", 1L)
+  .frozen_expect_code(fit_singlesample_preprocessor(X + 37, "log", log_base = 10),
+                      "LOG_UNDERFLOW", 1:2)
+  .frozen_expect_code(fit_singlesample_preprocessor(replace(X, 1L, -1e308), "log",
+                                                    fill_offset = 1e308),
+                      "LOG_UNDERFLOW", 1:2)
+
+  prep <- fit_singlesample_preprocessor(X, "log", fill_offset = 0)
+  expect_true(all(apply_singlesample_preprocessor(prep, X)$abundance > -1))
+  X[1, "a"] <- -54
+  X[3, "b"] <- -100
+  .frozen_expect_code(apply_singlesample_preprocessor(prep, X),
+                      "LOG_UNDERFLOW", c(1L, 3L))
+
+  # Objects fitted under older code could store this fill.
+  prep$fill_value <- -54
+  X[1, "a"] <- X[3, "b"] <- 1
+  .frozen_expect_code(apply_singlesample_preprocessor(prep, X), "LOG_UNDERFLOW", 2L)
+  expect_true(all(apply_singlesample_preprocessor(prep, X[-2, ])$abundance > -1))
+})
+
+test_that("positive infinity in log input raises saturation before filling", {
+  X <- rbind(c(a = 2, b = -Inf), c(a = NaN, b = 3), c(a = 4, b = NA))
+  prep <- fit_singlesample_preprocessor(X, "log")
+  X[c(1, 3), "a"] <- Inf
+  .frozen_expect_code(fit_singlesample_preprocessor(X, "log"), "LOG_SATURATION", c(1L, 3L))
+  .frozen_expect_code(apply_singlesample_preprocessor(prep, X), "LOG_SATURATION", c(1L, 3L))
+  .frozen_expect_code(fit_singlesample_preprocessor(X[1, , drop = FALSE], "log"),
+                      "LOG_SATURATION", 1L)
+})
+
+test_that("preprocessing rejects populated logical data-frame columns before coercion", {
+  X <- data.frame(a = c(1, 2), b = c(3, 4))
+  mixed <- transform(X, b = c(TRUE, NA))
+  for (type in c("counts", "ct", "log")) {
+    prep <- fit_singlesample_preprocessor(X, type)
+    .frozen_expect_code(apply_singlesample_preprocessor(prep, mixed), "INVALID_INPUT")
+    .frozen_expect_code(fit_singlesample_preprocessor(mixed, type), "INVALID_INPUT")
+  }
+  prep <- fit_singlesample_preprocessor(X, "log")
+  .frozen_expect_code(
+    apply_singlesample_preprocessor(prep, as.matrix(data.frame(a = TRUE, b = FALSE))),
+    "INVALID_INPUT"
+  )
+  blank <- apply_singlesample_preprocessor(prep, transform(X, b = NA))
+  expect_identical(unname(blank$detected[, "b"]), rep(FALSE, 2))
+  expect_identical(unname(blank$abundance[, "b"]), rep(2^prep$fill_value - 1, 2))
+})
+
+test_that("direct lasso fitting and abundance deployment have distinct detection rules", {
+  skip_if_not_installed("glmnet")
+  dat <- .frozen_fixture()
+  X <- dat$X / max(dat$X) - 1
+  expect_true(all(X > -1 & X <= 0))
+  expect_s3_class(fit_lasso_std(X, dat$y), "lasso_std_model")
+  .frozen_expect_code(deploy_singlesample(X, dat$y, "lasso-std"),
+                      "ALL_NONDETECT", seq_len(nrow(X)))
+  .frozen_expect_code(deploy_singlesample(X, dat$y, "lasso-std", nondetect_limit = -1),
+                      "INVALID_NONDETECT_LIMIT")
+  count_prep <- fit_singlesample_preprocessor(dat$X, "counts")
+  .frozen_expect_code(deploy_singlesample(dat$X, dat$y, "lasso-std", nondetect_limit = -1,
+                                          preprocessor = count_prep),
+                      "INVALID_NONDETECT_LIMIT")
+})
+
+test_that("deployment NULL selects the same threshold as omission", {
+  skip_if_not_installed("glmnet")
+  dat <- .frozen_fixture()
+  explicit_default <- formals(deploy_singlesample)$nondetect_limit
+  expect_null(explicit_default)
+  counts <- deploy_singlesample(dat$X, dat$y, "lasso-std",
+                               nondetect_limit = explicit_default, verify = FALSE)
+  expect_identical(counts$input_guard$nondetect_limit, 0)
+
+  raw <- log2(dat$X / max(dat$X)) - 1
+  raw[1L, 1L] <- 0
+  prep <- fit_singlesample_preprocessor(raw, "log")
+  omitted <- deploy_singlesample(raw, dat$y, "lasso-std", preprocessor = prep, verify = FALSE)
+  expect_identical(omitted$input_guard$nondetect_limit, -1)
+  for (limit in list(explicit_default, -1)) {
+    fit <- deploy_singlesample(raw, dat$y, "lasso-std", preprocessor = prep,
+                              nondetect_limit = limit, verify = FALSE)
+    expect_identical(fit$input_guard, omitted$input_guard)
+    expect_identical(score_specimen(fit, raw), score_specimen(omitted, raw))
+  }
+  .frozen_expect_code(deploy_singlesample(raw, dat$y, "lasso-std", preprocessor = prep,
+                                          nondetect_limit = 0),
+                      "ALL_NONDETECT", seq_len(nrow(raw)))
+})
+
+test_that("a frozen log-scale lasso scores raw rows independently of their batch", {
+  skip_if_not_installed("glmnet")
+  dat <- .frozen_fixture()
+  # Every detection is below log2(1), so the detection mask must carry through
+  # training and scoring even when every converted abundance is negative.
+  raw <- log2(dat$X) - 8
+  raw[cbind(1:10, 11:20)] <- NA_real_
+  prep <- fit_singlesample_preprocessor(raw, "log")
+  fit <- deploy_singlesample(raw, dat$y, "lasso-std", preprocessor = prep)
+  fit <- fix_specimen_cutoff(fit, raw, dat$y)
+  fit <- unserialize(serialize(fit, NULL))
+  expect_identical(fit$preprocessor, prep)
+  expect_true(is_singlesample_deployable(fit, raw))
+  batch <- score_specimen(fit, raw)
+  singles <- vapply(seq_len(nrow(raw)), function(i) score_specimen(fit, raw[i, ]),
+                    numeric(1))
+  expect_identical(batch, singles)
+  expect_identical(score_specimen(fit, raw[10:1, ]), batch[10:1])
+  expect_identical(batch, score_lasso_std(fit$model,
+                   apply_singlesample_preprocessor(prep, raw)$abundance))
+  blank <- setNames(rep(NA, ncol(raw)), colnames(raw))
+  expect_identical(classify_specimen(fit, blank)$reason_code, "ALL_NONDETECT")
+  low <- raw[1, ]
+  low[1L] <- -54
+  .frozen_expect_code(score_specimen(fit, low), "LOG_UNDERFLOW", 1L)
+  low[] <- -54
+  .frozen_expect_code(classify_specimen(fit, low), "LOG_UNDERFLOW", 1L)
+  saturated <- raw[1, ]
+  saturated[1L] <- Inf
+  .frozen_expect_code(classify_specimen(fit, saturated), "LOG_SATURATION", 1L)
+  no_active <- raw[1, ]
+  no_active[fit$input_guard$active_features] <- NA_real_
+  expect_identical(classify_specimen(fit, no_active)$reason_code,
+                   "NO_ACTIVE_FEATURE_DETECTED")
+})

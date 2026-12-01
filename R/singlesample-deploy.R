@@ -27,6 +27,16 @@
 #' score raise `MISSING_HEMOLYSIS_ANCHORS`. All legacy deployment adapters require
 #' the complete training feature universe, preserving frozen feature order.
 #'
+#' The \code{lasso-std} method returns the fitted log-odds for outcome 1.
+#' It applies \code{log2(x + 1)} to finite abundances greater than -1, as in
+#' a direct call to \code{\link{fit_lasso_std}}. Without a preprocessor, only
+#' abundances above the detection threshold (0 by default) count as detected.
+#' With a log-scale preprocessor, supply raw log-scale measurements. Finite
+#' signals that convert to abundances greater than -1 count as detected at the
+#' default threshold, including converted zeros and negative abundances.
+#' Deployment raises \code{EMPTY_FITTED_SUPPORT} if the fitted lasso selects
+#' no features.
+#'
 #' Python-held estimators are copied for each query against the frozen training
 #' context. Prediction caches in that private copy are discarded after scoring.
 #' The retained fitted estimator is fingerprinted in full.
@@ -45,10 +55,13 @@
 #'   \code{\link{singlesample_assert_row_equivariant}} on the training rows (or a
 #'   deterministic subset for large inputs) so construction fails loudly when the
 #'   fitted scorer is not single-sample deployable.
-#' @param nondetect_limit Finite non-negative abundance threshold, frozen at
-#'   deployment construction (default 0). For an assay mapping undetected Ct 40
-#'   to abundance 1, use 1. This threshold is on the abundance scale after any
-#'   preprocessing. An attached preprocessor also supplies its detection mask.
+#' @param nondetect_limit Finite abundance threshold, frozen at deployment.
+#'   \code{NULL} uses the minimum permitted threshold of -1 with a log-scale
+#'   preprocessor and 0 otherwise. An explicit -1 requires a log-scale
+#'   preprocessor. Values must exceed the threshold to count as detected.
+#'   For an assay mapping undetected Ct 40 to abundance 1, use 1.
+#'   The threshold applies after preprocessing, along with the preprocessor's
+#'   detection mask when supplied.
 #' @param preprocessor Optional frozen \code{singlesample_preprocessor} from
 #'   \code{\link{fit_singlesample_preprocessor}}. The default \code{NULL}
 #'   uses the existing abundance-input path. When supplied, training, scoring
@@ -57,7 +70,8 @@
 #' @return An S3 object of class \code{singlesample_deployable} containing the
 #'   frozen \code{model}, \code{method_id}, resolved \code{score_fn},
 #'   \code{n_train}, \code{fit_time}, roster \code{meta}, and the
-#'   \code{preprocessor} when supplied. Its value is
+#'   \code{preprocessor} when supplied. The \code{input_guard} records the
+#'   required features, the detection limit and any named active feature set. Its value is
 #'   deployability: scoring an incoming specimen from that specimen plus frozen
 #'   fit-time parameters only.
 #' @seealso \code{\link{score_specimen}},
@@ -73,17 +87,20 @@ deploy_singlesample <- function(X_train, y_train,
                                 meta_train = NULL,
                                 annotation = NULL,
                                 verify = TRUE,
-                                nondetect_limit = 0,
+                                nondetect_limit = NULL,
                                 preprocessor = NULL,
                                 group_train = NULL,
                                 hp = list()) {
   if (!is.null(group_train)) {
     group_train <- .ss_validate_groups(group_train, nrow(X_train), "deploy_singlesample")
   }
+  log_scale <- is.list(preprocessor) && identical(preprocessor$type, "log")
+  minimum_limit <- if (log_scale) -1 else 0
+  if (is.null(nondetect_limit)) nondetect_limit <- minimum_limit
   if (!is.numeric(nondetect_limit) || length(nondetect_limit) != 1L ||
-      !is.finite(nondetect_limit) || nondetect_limit < 0) {
+      !is.finite(nondetect_limit) || nondetect_limit < minimum_limit) {
     .ss_input_reject("INVALID_NONDETECT_LIMIT",
-                     "nondetect_limit must be one finite non-negative number",
+                     paste("nondetect_limit must be one finite number at or above", minimum_limit),
                      "deploy_singlesample")
   }
   roster <- singlesample_method_roster()
@@ -151,6 +168,14 @@ deploy_singlesample <- function(X_train, y_train,
     fit_time <- unname(timing[["elapsed"]])
   }
 
+  required <- .ss_required_features(model, colnames(X_train))
+  active <- .ss_active_features(model)
+  if (!is.null(active)) active <- intersect(active, required)
+  if (inherits(model, "lasso_std_model") && !length(active)) {
+    .ss_input_reject("EMPTY_FITTED_SUPPORT", "the fitted lasso selected no features",
+                     "deploy_singlesample")
+  }
+
   deployable <- structure(
     list(
       model = model,
@@ -160,9 +185,10 @@ deploy_singlesample <- function(X_train, y_train,
       fit_fn_name = if (has_fit) fit_fn_name else NA_character_,
       score_route = .singlesample_deploy_score_route(has_fit, score_fn),
       input_guard = list(
-        version = 1L,
-        required_features = .ss_required_features(model, colnames(X_train)),
-        nondetect_limit = nondetect_limit
+        version = 2L,
+        required_features = required,
+        nondetect_limit = nondetect_limit,
+        active_features = active
       ),
       n_train = nrow(X_train),
       fit_time = fit_time,
@@ -189,7 +215,7 @@ deploy_singlesample <- function(X_train, y_train,
   oriented <- !legacy || identical(row$estimand[[1]], "transfer") ||
     method %in% c("ws-dominance", "nc-mahalanobis",
                   "nc-conformal-anom", "nc-isoforest")
-  if (is.null(custom) && oriented && method != "ws-rclr-trimmed") {
+  if (is.null(custom) && oriented && !method %in% c("ws-rclr-trimmed", "lasso-std")) {
     train_score <- if (legacy) .ss_legacy_score(model, X_train, meta_train) else
       singlesample_score_call(method, model, X_train, meta_train)
     deployable$score_direction <- .ss_deploy_training_direction(train_score, y_train)
@@ -203,13 +229,21 @@ deploy_singlesample <- function(X_train, y_train,
   .singlesample_deploy_preflight_score(deployable, X_raw_train, meta_train)
 
   if (isTRUE(verify)) {
+    if (!is.null(active)) {
+      signal <- .ss_guard_input(X_train, required, "deploy_singlesample",
+                               detected = train_detected, nondetect_limit = nondetect_limit)
+      .ss_guard_active(signal, active, "deploy_singlesample")
+    }
     probe <- .singlesample_deploy_probe(X_raw_train, meta_train)
     score_fun <- function(model, X, meta = NULL) {
       deployable$model <- model
       .singlesample_deploy_score(deployable, X, meta)
     }
     if (is.null(preprocessor)) {
-      singlesample_assert_row_equivariant(score_fun, model, probe$X, probe$meta)
+      singlesample_assert_row_equivariant(
+        score_fun, model, probe$X, probe$meta,
+        extreme_transform = .ss_method_extreme_transform(method)
+      )
     } else {
       # Snapshot the whole deployable, including the frozen preprocessor.
       singlesample_assert_row_equivariant(
@@ -236,8 +270,8 @@ deploy_singlesample <- function(X_train, y_train,
 #'   \code{\link{deploy_singlesample}}.
 #' @param x_new A single named numeric vector, or a numeric matrix/data frame
 #'   with one or more specimen rows and feature columns. With an attached
-#'   preprocessor, supply raw counts or Ct values; Ct character markers are
-#'   accepted and converted to non-detects.
+#'   preprocessor, supply raw counts, Ct values or log-scale measurements.
+#'   Ct character markers are accepted and converted to non-detects.
 #' @param meta Optional per-specimen metadata, one row per row of \code{x_new}.
 #'   Legacy metadata routes require their training metadata field (kit, biofluid,
 #'   technology or rin). Missing values raise `MISSING_METADATA`; unseen
@@ -262,12 +296,19 @@ deploy_singlesample <- function(X_train, y_train,
 #' Invalid input raises a \code{singlesample_input_error} with machine-readable
 #' \code{code} and affected \code{rows}. Codes include \code{EMPTY_INPUT},
 #' \code{INVALID_FEATURE_NAMES}, \code{ALL_REQUIRED_ABSENT},
-#' \code{ALL_NONDETECT}, \code{NONFINITE_REQUIRED_VALUE},
-#' \code{EMPTY_FITTED_SUPPORT},
+#' \code{ALL_NONDETECT}, \code{NO_ACTIVE_FEATURE_DETECTED},
+#' \code{NONFINITE_REQUIRED_VALUE}, \code{EMPTY_FITTED_SUPPORT},
 #' \code{CONSTANT_FITTED_SUPPORT}, and \code{NO_USABLE_SUPPORT}.
+#' \code{ALL_NONDETECT} means no required feature is detected. If at least
+#' one required feature is detected but the frozen active set has no detected
+#' feature, scoring raises \code{NO_ACTIVE_FEATURE_DETECTED}. For lasso, the
+#' active set contains the features with nonzero coefficients. A feature counts
+#' as detected when its abundance exceeds \code{nondetect_limit} and any
+#' detection mask marks it TRUE. Scoring uses the supplied abundance values
+#' after this check.
 #' Required NA, NaN or infinite abundance values are rejected before scoring
-#' in both default and strict modes. Raw Ct missing values are converted to
-#' non-detects when a Ct preprocessor is attached.
+#' in both default and strict modes. Attached Ct and log-scale preprocessors
+#' treat missing raw values as non-detects.
 #' A batch containing an invalid row is rejected as a whole. Checks use only
 #' each specimen and frozen training information. Positive imputation cannot
 #' be recognized without \code{detected} or an appropriate frozen
@@ -301,9 +342,9 @@ score_specimen <- function(deployable, x_new, meta = NULL, detected = NULL,
 #'
 #' @description
 #' User-facing wrapper over \code{\link{singlesample_is_row_equivariant}}. Supply
-#' representative probe rows in \code{X_probe}; the check asks whether each
-#' specimen's singleton score equals the same row's score inside a batch, with
-#' the model state unchanged during scoring.
+#' representative probe rows in \code{X_probe}; the check scores the first, the
+#' last and a few random probe rows alone and compares each score with the same
+#' row's score inside batches, with the model state unchanged during scoring.
 #'
 #' @param deployable A \code{singlesample_deployable} object from
 #'   \code{\link{deploy_singlesample}}.
@@ -312,7 +353,12 @@ score_specimen <- function(deployable, x_new, meta = NULL, detected = NULL,
 #'   check cannot be run; callers should supply probe rows from the intended
 #'   panel or validation surface. Supply raw measurements when a preprocessor
 #'   is attached. Ct verification shifts detected extreme neighbours down by
-#'   \code{log(1e6) / log(ct_base)} cycles, preserving non-detects.
+#'   \code{log(1e6) / log(ct_base)} cycles, preserving non-detects. Log-scale
+#'   verification shifts finite extreme neighbours by
+#'   \code{log(1e6) / log(log_base)} on the log scale, downwards for values
+#'   near the overflow limit. Without a preprocessor, extreme neighbours are
+#'   multiplied by 1e6; for \code{lasso-std}, \code{x + 1} is multiplied by
+#'   1e6 (divided near the overflow limit), so inputs above -1 stay above -1.
 #'
 #' @return \code{TRUE} when the probe check passes, otherwise \code{FALSE}.
 #' @export
@@ -334,7 +380,27 @@ is_singlesample_deployable <- function(deployable, X_probe = NULL, meta = NULL) 
     deployable$model <- model
     .singlesample_deploy_score(deployable, X, meta)
   }
-  singlesample_is_row_equivariant(score_fun, deployable$model, X_probe, meta)
+  singlesample_is_row_equivariant(
+    score_fun, deployable$model, X_probe, meta,
+    extreme_transform = .ss_method_extreme_transform(deployable$method_id)
+  )
+}
+
+# Without a preprocessor the check multiplies extreme neighbours by 1e6, which
+# can take a valid negative lasso-std input (above -1) to -1 or below. For
+# lasso-std the neighbours are scaled on the x + 1 scale instead, so every
+# finite value moves and stays above -1; values that would overflow are divided.
+.ss_method_extreme_transform <- function(method_id) {
+  if (!identical(unname(as.character(method_id)), "lasso-std")) return(NULL)
+  function(X) {
+    finite <- is.finite(X)
+    shifted <- X[finite] + 1
+    big <- shifted > .Machine$double.xmax / 1e6
+    shifted[big] <- shifted[big] / 1e6
+    shifted[!big] <- shifted[!big] * 1e6
+    X[finite] <- shifted - 1
+    X
+  }
 }
 
 #' Print a single-sample deployment object
@@ -469,15 +535,36 @@ print.singlesample_deployable <- function(x, ...) {
   guard <- deployable$input_guard
   required <- if (is.null(guard)) .ss_required_features(deployable$model) else guard$required_features
   limit <- if (is.null(guard)) 0 else guard$nondetect_limit
-  .ss_guard_input(X, required, caller, detected, limit)
+  signal <- .ss_guard_input(X, required, caller, detected, limit)
   if (is.list(deployable$model)) .ss_guard_support(deployable$model, caller)
-  out <- .singlesample_deploy_score_raw(deployable, X, meta, strict = strict)
+  active <- if ("active_features" %in% names(guard)) guard[["active_features"]] else
+    .ss_active_features(deployable$model)
+  if (!identical(deployable$score_route, "legacy")) {
+    model <- deployable$model
+    if (inherits(model, "lasso_std_model")) {
+      .ss_guard_required(required, colnames(X), caller)
+    }
+    if (strict) {
+      strict_required <- switch(deployable$method_id,
+        `ws-rclr-trimmed` = model$feature_universe,
+        `ws-balance-ilr` = .ws_balance_ilr_members(model),
+        `reo-ktsp` = required,
+        `reo-pairratio` = required
+      )
+      .ss_guard_required(strict_required, colnames(X), caller)
+    } else if (inherits(model, "ws_rclr_panel_model")) {
+      .ss_guard_rclr_panel(model, X)
+    }
+    .ss_guard_active(signal, active, caller)
+  }
+  out <- .singlesample_deploy_score_raw(deployable, X, meta, strict = strict,
+                                      signal = signal, active = active, caller = caller)
   .singlesample_deploy_validate_scores(out, nrow(X), deployable$method_id,
                                        caller)
 }
 
 .singlesample_deploy_score_raw <- function(deployable, X, meta = NULL,
-                                           strict = FALSE) {
+                                           strict = FALSE, signal, active, caller) {
   if (!is.null(meta) && !identical(deployable$score_route, "registered")) {
     meta <- .singlesample_deploy_as_meta(meta, nrow(X), "score_specimen",
                                          "meta")
@@ -485,7 +572,7 @@ print.singlesample_deployable <- function(x, ...) {
 
   out <- switch(
     deployable$score_route,
-    legacy = .ss_legacy_score(deployable$model, X, meta),
+    legacy = .ss_legacy_score(deployable$model, X, meta, signal, active, caller),
     python_singleton = .ss_python_score(deployable, X, meta, strict),
     registered = .ss_registered_score(deployable, deployable$model, X, meta,
                                        strict, deployable$method_id,

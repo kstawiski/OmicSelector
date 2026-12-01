@@ -787,7 +787,9 @@ sys.source(.FAIRQA_RUNTIME_HELPER, envir = environment())
   splits <- .fairqa_read(file.path(input_dir, "splits.tsv"))
   predictions <- .fairqa_read(file.path(input_dir, "predictions.tsv.gz"))
   predictions[, score := suppressWarnings(as.numeric(score))]
-  roster <- as.data.table(singlesample_method_roster())[estimand == "within"]
+  roster <- as.data.table(singlesample_method_roster())[
+    estimand == "within" & method_id != "lasso-std"
+  ]
   pairs <- as.data.table(singlesample_within_method_pairs(roster))
   if (nrow(methods) != 50L || !identical(methods$method_id, roster$method_id) ||
       nrow(units) != 34L || sum(units$primary_unit) != 33L ||

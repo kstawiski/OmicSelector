@@ -14,11 +14,12 @@ selector_fixture <- function(seed = 20260718L) {
   list(X = X, y = y, group_id = group_id)
 }
 
-test_that("selector bank is the frozen 33-route R1 deployment family", {
+test_that("selector bank is the 34-route R1 deployment family", {
   roster <- singlesample_method_roster()
   bank <- singlesample_selector_candidates(roster)
 
-  expect_length(bank, 33L)
+  expect_length(bank, 34L)
+  expect_true("lasso-std" %in% bank)
   expect_identical(bank[[1L]], "ws-rclr-trimmed")
   rows <- roster[match(bank, roster$method_id), , drop = FALSE]
   expect_true(all(rows$estimand == "within"))
@@ -122,7 +123,7 @@ test_that("simplex stack freezes non-negative unit-sum weights", {
 
 test_that("large simplex stacks are exactly batch-versus-singleton invariant", {
   set.seed(20260719)
-  k <- 33L
+  k <- length(singlesample_selector_candidates())
   n <- 100L
   X <- matrix(
     stats::rnorm(n * k), nrow = n,

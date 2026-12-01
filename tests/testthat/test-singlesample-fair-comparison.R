@@ -131,19 +131,19 @@ test_that("matched pair AUC exposes a profile-weighted estimand", {
                                 group$summary$estimate)))
 })
 
-test_that("all 1,225 within-method pairs follow frozen roster order", {
+test_that("all 1,275 within-method pairs follow roster order", {
   roster <- singlesample_method_roster()
   within <- roster$method_id[roster$estimand == "within"]
   pairs <- singlesample_within_method_pairs(roster)
 
-  expect_equal(length(within), 50L)
-  expect_equal(nrow(pairs), choose(50, 2))
-  expect_equal(nrow(pairs), 1225L)
+  expect_equal(length(within), 51L)
+  expect_equal(nrow(pairs), choose(51, 2))
+  expect_equal(nrow(pairs), 1275L)
   expect_true(all(pairs$roster_order_a < pairs$roster_order_b))
   expect_equal(pairs$method_a[1], within[1])
   expect_equal(pairs$method_b[1], within[2])
-  expect_equal(tail(pairs$method_a, 1), within[49])
-  expect_equal(tail(pairs$method_b, 1), within[50])
+  expect_equal(tail(pairs$method_a, 1), within[50])
+  expect_equal(tail(pairs$method_b, 1), within[51])
   expect_equal(anyDuplicated(pairs$pair_id), 0L)
 })
 

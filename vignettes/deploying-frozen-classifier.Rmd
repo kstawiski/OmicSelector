@@ -7,58 +7,69 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-Fit the reference scorer on training data, save it, and score a new specimen.
-The example uses simulated abundances and needs only OmicSelector's core R
-Imports. Rendering this document also needs knitr and rmarkdown.
+Fit a classifier on training data, fix its cutoff and save it with the
+constants needed to score one sample at a time. The check compares scores
+with and without other samples and checks that scoring leaves the fitted
+model unchanged.
 
-```{r reference}
+`fit_lasso_std()` accepts finite abundances above −1 and applies `log2(x + 1)`.
+Without a preprocessor, `deploy_singlesample()` takes abundances and counts
+only values above 0 as detected by default. For raw log2 signals, fit a
+`type = "log"` preprocessor on the training rows. It fills undetected values
+with the smallest detected training value minus one before converting to
+abundance. Use `NA` for undetected measurements. At the default threshold,
+the preprocessor's mask preserves detections whose converted abundances
+are zero or negative.
+
+```{r deployment}
 library(OmicSelector)
+
 set.seed(2610)
-X <- matrix(rexp(41 * 30), 41, 30,
+X <- matrix(rexp(49 * 30), 49, 30,
             dimnames = list(NULL, paste0("marker", 1:30)))
 y <- rep(0:1, each = 20)
 X[21:40, 1:5] <- X[21:40, 1:5] * 3
+has_glmnet <- requireNamespace("glmnet", quietly = TRUE)
+if (has_glmnet) {
+  X <- log2(X + 1)
+  X[c(1, 41, 49), 30] <- NA_real_
+}
 X_train <- X[1:40, , drop = FALSE]
-x_new <- X[41, , drop = FALSE]
-frozen <- deploy_singlesample(X_train, y, method = "ws-rclr-trimmed")
+X_probe <- X[41:48, , drop = FALSE]
+x_new <- X[49, , drop = FALSE]
+
+if (has_glmnet) {
+  prep <- fit_singlesample_preprocessor(X_train, type = "log")
+  frozen <- deploy_singlesample(X_train, y, "lasso-std", preprocessor = prep)
+} else {
+  frozen <- deploy_singlesample(X_train, y, "ws-rclr-trimmed")
+}
+frozen <- fix_specimen_cutoff(frozen, X_train, y)
 model_file <- tempfile(fileext = ".rds")
 saveRDS(frozen, model_file)
 frozen <- readRDS(model_file)
-score_specimen(frozen, x_new, strict = TRUE)
-stopifnot(is_singlesample_deployable(frozen, X_train[1:8, , drop = FALSE]))
 unlink(model_file)
+
+passed <- is_singlesample_deployable(frozen, X_probe)
+print(passed)
+stopifnot(passed)
+print(classify_specimen(frozen, x_new))
 ```
 
-The score is a signed panel score, not a calibrated disease probability.
-Training fixes the features and weights. Scoring uses the incoming specimen
-and that frozen state. Keep the feature names, measurement units, assay
-conversion and non-detect policy consistent with training. Use the existing
-frozen preprocessor for counts or Ct measurements when needed.
+`lasso-std` needs the suggested package glmnet. The `ws-rclr-trimmed`
+method needs only the core installation. Use the same feature names and
+measurement units as in training. If you fill in undetected values outside the
+frozen preprocessor, pass the original detection mask as `detected`.
 
-The audit checks that a specimen's score does not depend on companion specimens
-and that scoring leaves the model unchanged. It does not establish clinical
-performance or a diagnostic threshold.
+Pass one sample (one row) to `classify_specimen()`. It gives a reason when no
+classifier feature is detected. Use `score_specimen()` to score several rows.
 
 ```{r requirements}
 method_requirements("ws-rclr-trimmed")
 available_methods("ws-rclr-trimmed", python = FALSE)
-install_method_dependencies(c("ai-tabpfn", "tab-tabicl"), dry_run = TRUE)
+print(install_method_dependencies(c("ai-tabpfn", "tab-tabicl"), dry_run = TRUE))
 ```
 
-Use `method_requirements()` to compare required software and recorded PB1 costs.
-The `measurements` attribute retains the individual datasets, measuring node,
-CPU, device and settings. Missing timings mean unmeasured or unsuccessful;
-they do not mean zero cost. Runtime also depends on panel and training-set size.
-
-To add a method, run its printed `install_command`. Run the Python installer
-in a fresh R session. In later sessions set `RETICULATE_PYTHON` to the virtual
-environment's interpreter before loading OmicSelector. Python-trained methods
-that export plain R parameters can retain their existing R scoring routes.
-Foundation models need their recorded Python backend and weights at deployment.
-
-The benchmark found no method with a statistically significant improvement over
-the reference under the prespecified comparison. This does not establish equal
-performance between methods. Choose a method that fits the assay, available
-metadata and deployment resources, then validate its performance for the
-intended setting. The release's `paper/` reproduction folder records the
-analysis and source tables when the completed R16 bundle is included.
+Run the installer in a fresh R session with OmicSelector loaded. In later
+sessions, set `RETICULATE_PYTHON` to the virtual environment's interpreter
+before loading OmicSelector.

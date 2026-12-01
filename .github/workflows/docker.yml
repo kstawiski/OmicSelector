@@ -51,7 +51,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
         run: |
-          docker run --rm -e RELEASE_VERSION "kstawiski/omicselector:$RELEASE_VERSION" Rscript --vanilla -e 'library(OmicSelector); stopifnot(as.character(packageVersion("OmicSelector")) == Sys.getenv("RELEASE_VERSION"), nrow(singlesample_method_roster()) == 73L)'
+          docker run --rm -e RELEASE_VERSION "kstawiski/omicselector:$RELEASE_VERSION" Rscript --vanilla -e 'library(OmicSelector); stopifnot(as.character(packageVersion("OmicSelector")) == Sys.getenv("RELEASE_VERSION"), nrow(singlesample_method_roster()) == 74L)'
       - name: Push tested release image
         if: github.event_name == 'push' && env.REGISTRY_USER != '' && env.REGISTRY_PASSWORD != ''
         env:

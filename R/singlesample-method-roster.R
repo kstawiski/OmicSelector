@@ -1,13 +1,10 @@
-#' Amendment #4 method roster (frozen expansion)
+#' Single-sample scoring method roster
 #'
-#' Returns the frozen 73-row method roster for the OmicSelector single-sample
-#' method-bank expansion (Statistical Analysis Plan Amendment #4, extended by
-#' Amendment #5 which adds the Student-t-copula method `lrt-tcopula` and
-#' Amendment #6 which adds the KDE naive-Bayes method `lrt-nbkde`). Unlike
-#' [singlesample_method_bank()], which is the export-check view of functions already
-#' callable in the package, the roster enumerates the full pre-specified set of
-#' single-sample scoring methods (implemented and not-yet-implemented) together
-#' with the routing metadata the benchmark instrument consumes.
+#' Returns the 74 built-in scoring methods and their routing metadata.
+#' The roster includes the benchmark methods from Statistical Analysis Plan
+#' Amendments #4-6 and the stored-standardization lasso added in version 2.6.11.
+#' [singlesample_method_bank()] lists exported functions for selected methods
+#' and auxiliary protocols.
 #'
 #' The roster is shipped as package data
 #' (`inst/extdata/singlesample_method_manifest.csv`) so the R package and the
@@ -31,7 +28,7 @@
 #' `is_negative_control` columns.
 #'
 #' Session-registered routes from [register_singlesample_method()] are appended
-#' with `row_source = "user"`. Built-in rows and columns are unchanged. User
+#' with `row_source = "user"`. User
 #' fit/score names are registry labels, not namespace exports; use
 #' [deploy_singlesample()] to fit and [singlesample_score_call()] to score them.
 #'
@@ -75,17 +72,12 @@ singlesample_method_roster <- function() {
   m
 }
 
-#' Frozen Amendment #4 roster identifiers
+#' Built-in method roster identifiers
 #'
-#' Independent enumeration of the 73 pre-specified method identifiers,
-#' transcribed from the prespecification (SAP Amendment #4 sections 4.1-4.4 and
-#' the round-2 survey, section B; plus Amendment #5's `lrt-tcopula`). Kept
-#' separate from the shipped manifest so a
-#' completeness test can assert the manifest implements exactly this frozen set
-#' (`setequal`): editing the CSV without editing this vector (or vice versa)
-#' fails the gate.
+#' Independent enumeration of the 74 built-in method identifiers. A completeness
+#' test compares this list with the shipped manifest.
 #'
-#' @return Character vector of 73 method identifiers.
+#' @return Character vector of 74 method identifiers.
 #' @keywords internal
 .singlesample_frozen_roster_ids <- function() {
   baseline <- "ws-rclr-trimmed"
@@ -116,7 +108,7 @@ singlesample_method_roster <- function() {
     "nc-mahalanobis", "nc-conformal-anom", "nc-isoforest",
     "nc-ecod-copod", "nc-sinkhorn-single")
   c(baseline, within_existing, transfer_existing, within_new,
-    within_conditional, transfer_new, negative_controls)
+    within_conditional, transfer_new, negative_controls, "lasso-std")
 }
 
 .singlesample_roster_enums <- list(

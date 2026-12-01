@@ -63,3 +63,4 @@ Rplots.pdf
 ^tests/strict-passthrough-20261006$
 ^tests/release-verification-20261006$
 ^paper$
+^CITATION\.cff$

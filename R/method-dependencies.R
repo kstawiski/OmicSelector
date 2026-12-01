@@ -22,8 +22,10 @@
 #' @param families Optional roster family letters. Methods and families select their union.
 #' @return A data frame, one row per method. Semicolon-separated dependency fields
 #'   distinguish required and optional packages. Cost columns are medians over
-#'   completed CPU benchmark cells; full cells, hardware and source are attached
-#'   as the `measurements` attribute. Missing measurements are NA, never zero.
+#'   measured CPU timings. The `measurements` attribute contains the individual
+#'   measurements, hardware and source. The `cost_status` column reports
+#'   documented CPU timing refusals when there are no completed CPU timings.
+#'   Missing measurements are NA.
 #' @export
 method_requirements <- function(methods = NULL, families = NULL) {
   roster <- singlesample_method_roster()
@@ -38,13 +40,22 @@ method_requirements <- function(methods = NULL, families = NULL) {
   for (nm in c("fit_seconds", "score_seconds_per_specimen", "peak_memory_bytes",
                "frozen_model_bytes")) x[[nm]] <- NA_real_
   x$measuring_node <- NA_character_
-  x$cost_status <- "PB1 measurements pending"
+  x$cost_status <- "timing not yet measured"
   path <- system.file("extdata", "method_costs.tsv", package = "OmicSelector")
   costs <- if (nzchar(path)) utils::read.delim(path, stringsAsFactors = FALSE) else data.frame()
   if (nrow(costs)) for (i in seq_len(nrow(x))) {
-    z <- costs[costs$method == x$method_id[i] & costs$device == "cpu" &
-                 costs$status == "complete", , drop = FALSE]
-    if (!nrow(z)) { x$cost_status[i] <- "no completed CPU measurement"; next }
+    cpu <- costs[costs$method == x$method_id[i] & costs$device == "cpu", , drop = FALSE]
+    z <- cpu[cpu$status == "complete", , drop = FALSE]
+    if (!nrow(z)) {
+      refused <- cpu[cpu$status == "documented_refusal", , drop = FALSE]
+      if (nrow(refused)) {
+        codes <- .method_split(refused$error_codes)
+        x$cost_status[i] <- if (length(codes)) {
+          paste0("timing refused: ", paste(codes, collapse = ", "))
+        } else "timing refused"
+      }
+      next
+    }
     sources <- c(fit_seconds = "fit_wall_seconds", score_seconds_per_specimen = "score_median_seconds",
                  peak_memory_bytes = "fit_peak_rss_bytes", frozen_model_bytes = "frozen_model_bytes")
     for (nm in names(sources)) {
@@ -52,7 +63,7 @@ method_requirements <- function(methods = NULL, families = NULL) {
       if (any(is.finite(v))) x[[nm]][i] <- stats::median(v[is.finite(v)])
     }
     x$measuring_node[i] <- paste(unique(paste(z$host, z$cpu_model, sep = ": ")), collapse = "; ")
-    x$cost_status[i] <- "median of completed PB1 CPU cells; see measurements attribute"
+    x$cost_status[i] <- "median of measured CPU timings; see the measurements attribute"
   }
   x <- .method_select(x, methods, families)
   attr(x, "measurements") <- if (nrow(costs)) costs[costs$method %in% x$method_id, , drop = FALSE] else costs
