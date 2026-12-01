@@ -2,10 +2,8 @@
 
 Returns the two maintained \`ranktreeEnsemble\` algorithms evaluated as
 a separately multiplicity-controlled external-competitor sensitivity for
-the OmicSelector paper. They are deliberately not appended to
-\[singlesample_method_roster()\], whose 73 rows and 50-route
-within-cohort family were frozen before this direct competitor was
-identified.
+the OmicSelector paper. The 74 built-in methods are listed separately in
+[`singlesample_method_roster`](https://kstawiski.github.io/OmicSelector/reference/singlesample_method_roster.md).
 
 ## Usage
 

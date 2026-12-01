@@ -1,14 +1,10 @@
-# Amendment \#4 method roster (frozen expansion)
+# Single-sample scoring method roster
 
-Returns the frozen 73-row method roster for the OmicSelector
-single-sample method-bank expansion (Statistical Analysis Plan Amendment
-\#4, extended by Amendment \#5 which adds the Student-t-copula method
-\`lrt-tcopula\` and Amendment \#6 which adds the KDE naive-Bayes method
-\`lrt-nbkde\`). Unlike \[singlesample_method_bank()\], which is the
-export-check view of functions already callable in the package, the
-roster enumerates the full pre-specified set of single-sample scoring
-methods (implemented and not-yet-implemented) together with the routing
-metadata the benchmark instrument consumes.
+Returns the 74 built-in scoring methods and their routing metadata. The
+roster includes the benchmark methods from Statistical Analysis Plan
+Amendments \#4-6 and the stored-standardization lasso added in version
+2.6.11. \[singlesample_method_bank()\] lists exported functions for
+selected methods and auxiliary protocols.
 
 ## Usage
 
@@ -74,9 +70,8 @@ plus derived \`single_sample_gate\`, \`is_discriminator\`, and
 \`is_negative_control\` columns.
 
 Session-registered routes from \[register_singlesample_method()\] are
-appended with \`row_source = "user"\`. Built-in rows and columns are
-unchanged. User fit/score names are registry labels, not namespace
-exports; use \[deploy_singlesample()\] to fit and
+appended with \`row_source = "user"\`. User fit/score names are registry
+labels, not namespace exports; use \[deploy_singlesample()\] to fit and
 \[singlesample_score_call()\] to score them.
 
 ## See also

@@ -1,5 +1,52 @@
 # Changelog
 
+## OmicSelector 2.6.11
+
+- Deployment stores the active feature set when the fitted model
+  identifies it. For `lasso-std` this is the set with nonzero
+  coefficients. If some required features are detected but none in the
+  active set is detected,
+  [`score_specimen()`](https://kstawiski.github.io/OmicSelector/reference/score_specimen.md)
+  raises `NO_ACTIVE_FEATURE_DETECTED`. For a single declined specimen,
+  [`classify_specimen()`](https://kstawiski.github.io/OmicSelector/reference/classify_specimen.md)
+  returns a reason code and missing scores and result.
+
+- The new `lasso-std` method stores the training means and standard
+  deviations, selects the penalty by five-fold outcome-stratified
+  cross-validation, and scores each specimen on the fitted log-odds
+  scale. The package has 74 built-in scoring methods. Deployment raises
+  `EMPTY_FITTED_SUPPORT` if the fitted lasso selects no features.
+
+- Fix the training cutoff with
+  [`fix_specimen_cutoff()`](https://kstawiski.github.io/OmicSelector/reference/fix_specimen_cutoff.md)
+  and score and classify new specimens with
+  [`classify_specimen()`](https://kstawiski.github.io/OmicSelector/reference/classify_specimen.md).
+  Use
+  [`estimate_calibrator_offset()`](https://kstawiski.github.io/OmicSelector/reference/estimate_calibrator_offset.md)
+  to estimate a run offset from at least three matched controls.
+
+- `fit_singlesample_preprocessor(type = "log")` freezes the preparation
+  of log-scale measurements, such as log2 microarray signals. It stores
+  the features, the log base and one fill value for non-detects (the
+  smallest finite training value minus `fill_offset`) and converts each
+  value `x` to abundance by `log_base^x - 1`. A classifier deployed with
+  this preprocessor scores a specimen from its raw log-scale values.
+  `NA`, `NaN` and `-Inf` are non-detects; `+Inf` raises
+  `LOG_SATURATION`, and converted values at or below -1 raise
+  `LOG_UNDERFLOW`.
+
+- [`deploy_singlesample()`](https://kstawiski.github.io/OmicSelector/reference/deploy_singlesample.md)
+  defaults to `nondetect_limit = NULL`, which means -1 with a log-scale
+  preprocessor and 0 otherwise. An explicit -1 requires a log-scale
+  preprocessor.
+
+- Frozen preprocessors reject data-frame logical columns that are not
+  entirely missing, as they already rejected logical matrices.
+
+- [`method_requirements()`](https://kstawiski.github.io/OmicSelector/reference/method_requirements.md)
+  reports documented CPU timing refusals in `cost_status`, for example
+  `timing refused: MISSING_METADATA`.
+
 ## OmicSelector 2.6.10
 
 - Deployment now freezes the training-median direction for every

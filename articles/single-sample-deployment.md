@@ -3,7 +3,7 @@
 ``` r
 
 library(OmicSelector)
-#> OmicSelector 2.6.10 - Leakage-Resistant Biomarker Discovery
+#> OmicSelector 2.6.11 - Leakage-Resistant Biomarker Discovery
 #> Use OmicPipeline$new() to start. Run ?OmicSelector for help.
 ```
 
@@ -115,6 +115,54 @@ is_singlesample_deployable(dep, X_probe = X_train)
 #> [1] TRUE
 ```
 
+## Store a lasso cutoff and classify one specimen
+
+Fit the lasso once and fix the cutoff using the training scores and
+outcomes. Save the returned object so the feature means, sample standard
+deviations, coefficients and cutoff are available when the next specimen
+arrives. The example uses synthetic measurements and runs when `glmnet`
+is installed.
+
+``` r
+
+lasso <- deploy_singlesample(X_train, y_train, method = "lasso-std")
+lasso <- fix_specimen_cutoff(lasso, X_train, y_train)
+model_file <- tempfile(fileext = ".rds")
+saveRDS(lasso, model_file)
+lasso <- readRDS(model_file)
+unlink(model_file)
+stopifnot(is_singlesample_deployable(lasso, X_probe = X_train))
+
+score_specimen(lasso, x_new)
+classify_specimen(lasso, x_new)
+
+baseline_controls <- X_train[1:3, , drop = FALSE]
+new_controls <- baseline_controls * 1.1
+offset <- estimate_calibrator_offset(lasso, baseline_controls, new_controls)
+classify_specimen(lasso, x_new, run_offset = offset)
+```
+
+Here the new run contains repeat measurements of the same three
+controls. Their row names identify each pair. The offset is the median
+paired change in their scores.
+[`classify_specimen()`](https://kstawiski.github.io/OmicSelector/reference/classify_specimen.md)
+subtracts it before comparing a new-run score with the stored cutoff.
+
+[`fit_lasso_std()`](https://kstawiski.github.io/OmicSelector/reference/fit_lasso_std.md)
+accepts finite abundances above −1. Without a preprocessor,
+[`deploy_singlesample()`](https://kstawiski.github.io/OmicSelector/reference/deploy_singlesample.md)
+takes abundances and counts only values above 0 as detected by default.
+With a `type = "log"` preprocessor, pass raw log-scale signals. At the
+default threshold, measured signals that convert to zero or negative
+abundances still count as detected. Scoring requires at least one
+detected feature with a nonzero fitted coefficient. Pass `detected` when
+undetected measurements were filled with values above the frozen
+threshold. A declined specimen has no score or result. Its `reason_code`
+is `NO_ACTIVE_FEATURE_DETECTED` if only features outside the active set
+were detected, or `ALL_NONDETECT` if none of the required features were
+detected. A batch containing a declined row raises an input error with
+the affected row positions.
+
 ## Freeze conversion from raw counts or Ct values
 
 A frozen preprocessor records the feature names and conversion
@@ -201,7 +249,7 @@ on other panels or clinical readiness.
 
 ## Inspect the method roster, not a ranking
 
-The deployment wrapper is intentionally fail-closed. All 73 rostered
+The deployment wrapper is intentionally fail-closed. All 74 rostered
 methods retain their fit-freeze-score routes. Methods with missing
 required context, unavailable backends, or invalid outputs stop with an
 error. Use

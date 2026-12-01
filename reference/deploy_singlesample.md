@@ -29,6 +29,17 @@ and miR-23a-3p anchors. Absent anchors with no supplied score raise
 \`MISSING_HEMOLYSIS_ANCHORS\`. All legacy deployment adapters require
 the complete training feature universe, preserving frozen feature order.
 
+The `lasso-std` method returns the fitted log-odds for outcome 1. It
+applies `log2(x + 1)` to finite abundances greater than -1, as in a
+direct call to
+[`fit_lasso_std`](https://kstawiski.github.io/OmicSelector/reference/fit_lasso_std.md).
+Without a preprocessor, only abundances above the detection threshold (0
+by default) count as detected. With a log-scale preprocessor, supply raw
+log-scale measurements. Finite signals that convert to abundances
+greater than -1 count as detected at the default threshold, including
+converted zeros and negative abundances. Deployment raises
+`EMPTY_FITTED_SUPPORT` if the fitted lasso selects no features.
+
 Python-held estimators are copied for each query against the frozen
 training context. Prediction caches in that private copy are discarded
 after scoring. The retained fitted estimator is fingerprinted in full.
@@ -43,7 +54,7 @@ deploy_singlesample(
   meta_train = NULL,
   annotation = NULL,
   verify = TRUE,
-  nondetect_limit = 0,
+  nondetect_limit = NULL,
   preprocessor = NULL,
   group_train = NULL,
   hp = list()
@@ -86,11 +97,13 @@ deploy_singlesample(
 
 - nondetect_limit:
 
-  Finite non-negative abundance threshold, frozen at deployment
-  construction (default 0). For an assay mapping undetected Ct 40 to
-  abundance 1, use 1. This threshold is on the abundance scale after any
-  preprocessing. An attached preprocessor also supplies its detection
-  mask.
+  Finite abundance threshold, frozen at deployment. `NULL` uses the
+  minimum permitted threshold of -1 with a log-scale preprocessor and 0
+  otherwise. An explicit -1 requires a log-scale preprocessor. Values
+  must exceed the threshold to count as detected. For an assay mapping
+  undetected Ct 40 to abundance 1, use 1. The threshold applies after
+  preprocessing, along with the preprocessor's detection mask when
+  supplied.
 
 - preprocessor:
 
@@ -117,9 +130,10 @@ deploy_singlesample(
 
 An S3 object of class `singlesample_deployable` containing the frozen
 `model`, `method_id`, resolved `score_fn`, `n_train`, `fit_time`, roster
-`meta`, and the `preprocessor` when supplied. Its value is
-deployability: scoring an incoming specimen from that specimen plus
-frozen fit-time parameters only.
+`meta`, and the `preprocessor` when supplied. The `input_guard` records
+the required features, the detection limit and any named active feature
+set. Its value is deployability: scoring an incoming specimen from that
+specimen plus frozen fit-time parameters only.
 
 ## See also
 

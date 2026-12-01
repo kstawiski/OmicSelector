@@ -21,8 +21,8 @@ score_specimen(deployable, x_new, meta = NULL, detected = NULL, strict = FALSE)
 
   A single named numeric vector, or a numeric matrix/data frame with one
   or more specimen rows and feature columns. With an attached
-  preprocessor, supply raw counts or Ct values; Ct character markers are
-  accepted and converted to non-detects.
+  preprocessor, supply raw counts, Ct values or log-scale measurements.
+  Ct character markers are accepted and converted to non-detects.
 
 - meta:
 
@@ -75,12 +75,20 @@ raise `INVALID_STRICT`; missing features raise
 Invalid input raises a `singlesample_input_error` with machine-readable
 `code` and affected `rows`. Codes include `EMPTY_INPUT`,
 `INVALID_FEATURE_NAMES`, `ALL_REQUIRED_ABSENT`, `ALL_NONDETECT`,
-`NONFINITE_REQUIRED_VALUE`, `EMPTY_FITTED_SUPPORT`,
-`CONSTANT_FITTED_SUPPORT`, and `NO_USABLE_SUPPORT`. Required NA, NaN or
-infinite abundance values are rejected before scoring in both default
-and strict modes. Raw Ct missing values are converted to non-detects
-when a Ct preprocessor is attached. A batch containing an invalid row is
-rejected as a whole. Checks use only each specimen and frozen training
-information. Positive imputation cannot be recognized without `detected`
-or an appropriate frozen `nondetect_limit`. Refit legacy models to
-record training support status.
+`NO_ACTIVE_FEATURE_DETECTED`, `NONFINITE_REQUIRED_VALUE`,
+`EMPTY_FITTED_SUPPORT`, `CONSTANT_FITTED_SUPPORT`, and
+`NO_USABLE_SUPPORT`. `ALL_NONDETECT` means no required feature is
+detected. If at least one required feature is detected but the frozen
+active set has no detected feature, scoring raises
+`NO_ACTIVE_FEATURE_DETECTED`. For lasso, the active set contains the
+features with nonzero coefficients. A feature counts as detected when
+its abundance exceeds `nondetect_limit` and any detection mask marks it
+TRUE. Scoring uses the supplied abundance values after this check.
+Required NA, NaN or infinite abundance values are rejected before
+scoring in both default and strict modes. Attached Ct and log-scale
+preprocessors treat missing raw values as non-detects. A batch
+containing an invalid row is rejected as a whole. Checks use only each
+specimen and frozen training information. Positive imputation cannot be
+recognized without `detected` or an appropriate frozen
+`nondetect_limit`. Refit legacy models to record training support
+status.

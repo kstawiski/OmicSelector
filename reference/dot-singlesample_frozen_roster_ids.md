@@ -1,12 +1,7 @@
-# Frozen Amendment \#4 roster identifiers
+# Built-in method roster identifiers
 
-Independent enumeration of the 73 pre-specified method identifiers,
-transcribed from the prespecification (SAP Amendment \#4 sections
-4.1-4.4 and the round-2 survey, section B; plus Amendment \#5's
-\`lrt-tcopula\`). Kept separate from the shipped manifest so a
-completeness test can assert the manifest implements exactly this frozen
-set (\`setequal\`): editing the CSV without editing this vector (or vice
-versa) fails the gate.
+Independent enumeration of the 74 built-in method identifiers. A
+completeness test compares this list with the shipped manifest.
 
 ## Usage
 
@@ -16,4 +11,4 @@ versa) fails the gate.
 
 ## Value
 
-Character vector of 73 method identifiers.
+Character vector of 74 method identifiers.

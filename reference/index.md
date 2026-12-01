@@ -16,7 +16,7 @@ without a test batch; deployability only, not a superiority claim.
 - [`ws_rclr_trimmed()`](https://kstawiski.github.io/OmicSelector/reference/ws_rclr_trimmed.md)
   : Robust trimmed centred log-ratio for compositional miRNA panels
 - [`singlesample_method_roster()`](https://kstawiski.github.io/OmicSelector/reference/singlesample_method_roster.md)
-  : Amendment \#4 method roster (frozen expansion)
+  : Single-sample scoring method roster
 - [`singlesample_score_call()`](https://kstawiski.github.io/OmicSelector/reference/singlesample_score_call.md)
   : Score a roster method with the canonical single-sample interface
 - [`singlesample_assert_row_equivariant()`](https://kstawiski.github.io/OmicSelector/reference/singlesample_assert_row_equivariant.md)
@@ -433,6 +433,8 @@ Internal functions and helpers (exported for advanced use)
   : Detect Global Pre-Loop Imputation (Leakage Check)
 - [`check_null_benchmark_draws()`](https://kstawiski.github.io/OmicSelector/reference/check_null_benchmark_draws.md)
   : Validate Random-Panel Null Benchmark
+- [`classify_specimen()`](https://kstawiski.github.io/OmicSelector/reference/classify_specimen.md)
+  : Classify specimens at the stored cutoff
 - [`clear_cache()`](https://kstawiski.github.io/OmicSelector/reference/clear_cache.md)
   : Clear OmicSelector Cache
 - [`clr-mlp`](https://kstawiski.github.io/OmicSelector/reference/clr-mlp.md)
@@ -504,6 +506,8 @@ Internal functions and helpers (exported for advanced use)
   : Create Pairwise Log-Ratio Image
 - [`encode_simple_grid()`](https://kstawiski.github.io/OmicSelector/reference/encode_simple_grid.md)
   : Simple Row-Major Grid Encoding
+- [`estimate_calibrator_offset()`](https://kstawiski.github.io/OmicSelector/reference/estimate_calibrator_offset.md)
+  : Estimate a score offset from paired controls
 - [`evaluate_feature_selection()`](https://kstawiski.github.io/OmicSelector/reference/evaluate_feature_selection.md)
   : Evaluate Feature Selection for Leakage
 - [`export_bundle()`](https://kstawiski.github.io/OmicSelector/reference/export_bundle.md)
@@ -633,6 +637,8 @@ Internal functions and helpers (exported for advanced use)
   : Fit kit-stratified rCLR centering sets.
 - [`fit_kme_witness()`](https://kstawiski.github.io/OmicSelector/reference/fit_kme_witness.md)
   : Fit kernel mean-embedding witness-at-a-point discriminator
+- [`fit_lasso_std()`](https://kstawiski.github.io/OmicSelector/reference/fit_lasso_std.md)
+  : Fit lasso logistic regression with stored standardization
 - [`fit_logistic_normal_eb()`](https://kstawiski.github.io/OmicSelector/reference/fit_logistic_normal_eb.md)
   : Fit frozen logistic-normal empirical-Bayes prior from training data
 - [`fit_lrt_bw()`](https://kstawiski.github.io/OmicSelector/reference/fit_lrt_bw.md)
@@ -684,7 +690,8 @@ Internal functions and helpers (exported for advanced use)
 - [`fit_sig_path()`](https://kstawiski.github.io/OmicSelector/reference/fit_sig_path.md)
   : Fit the truncated path-signature single-sample discriminator
 - [`fit_singlesample_preprocessor()`](https://kstawiski.github.io/OmicSelector/reference/fit_singlesample_preprocessor.md)
-  : Freeze specimen-local preprocessing for counts or Ct measurements
+  : Freeze specimen-local preprocessing for counts, Ct or log-scale
+  measurements
 - [`fit_singlesample_selector()`](https://kstawiski.github.io/OmicSelector/reference/fit_singlesample_selector.md)
   [`print(`*`<singlesample_selector_set>`*`)`](https://kstawiski.github.io/OmicSelector/reference/fit_singlesample_selector.md)
   [`print(`*`<singlesample_selector_ineligible>`*`)`](https://kstawiski.github.io/OmicSelector/reference/fit_singlesample_selector.md)
@@ -723,6 +730,8 @@ Internal functions and helpers (exported for advanced use)
   : Fit within-cohort ILR balance discriminator
 - [`fit_ws_rclr_panel()`](https://kstawiski.github.io/OmicSelector/reference/fit_ws_rclr_panel.md)
   : Fit a training-frozen trimmed-rCLR signed-panel score
+- [`fix_specimen_cutoff()`](https://kstawiski.github.io/OmicSelector/reference/fix_specimen_cutoff.md)
+  : Fix the classification cutoff for a deployed scorer
 - [`frozen-combat`](https://kstawiski.github.io/OmicSelector/reference/frozen-combat.md)
   : Frozen ComBat for Leakage-Free Batch Correction
 - [`frozen_combat_correct()`](https://kstawiski.github.io/OmicSelector/reference/frozen_combat_correct.md)
@@ -1083,6 +1092,8 @@ Internal functions and helpers (exported for advanced use)
   : Score kit-stratified rCLR.
 - [`score_kme_witness()`](https://kstawiski.github.io/OmicSelector/reference/score_kme_witness.md)
   : Score kernel mean-embedding witness-at-a-point discriminator
+- [`score_lasso_std()`](https://kstawiski.github.io/OmicSelector/reference/score_lasso_std.md)
+  : Score specimens with a stored-standardization lasso fit
 - [`score_lrt_bw()`](https://kstawiski.github.io/OmicSelector/reference/score_lrt_bw.md)
   : Score a Bures-Wasserstein Gaussian-OT class-conditional LRT
   discriminator
@@ -1315,7 +1326,7 @@ Internal functions and helpers (exported for advanced use)
 - [`singlesample_method_bank()`](https://kstawiski.github.io/OmicSelector/reference/singlesample_method_bank.md)
   : Single-sample method-bank registry
 - [`singlesample_method_roster()`](https://kstawiski.github.io/OmicSelector/reference/singlesample_method_roster.md)
-  : Amendment \#4 method roster (frozen expansion)
+  : Single-sample scoring method roster
 - [`singlesample_paired_auc_diff_se()`](https://kstawiski.github.io/OmicSelector/reference/singlesample_paired_auc_diff_se.md)
   : Paired DeLong SE for single-sample AUC lift
 - [`singlesample_register_score_adapter()`](https://kstawiski.github.io/OmicSelector/reference/singlesample_register_score_adapter.md)

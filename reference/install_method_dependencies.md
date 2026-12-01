@@ -85,7 +85,7 @@ install_method_dependencies("ai-tabpfn", dry_run = TRUE)
 #> [1] "omicselector"
 #> 
 #> $lib
-#> [1] "/home/runner/.cache/R/renv/library/OmicSelector-db2f40ba/linux-ubuntu-noble/R-4.6/x86_64-pc-linux-gnu"
+#> [1] "/home/runner/.cache/R/renv/library/OmicSelector-db2f40ba/linux-ubuntu-resolute/R-4.6/x86_64-pc-linux-gnu"
 #> 
 #> $dry_run
 #> [1] TRUE

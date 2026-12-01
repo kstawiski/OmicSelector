@@ -74,6 +74,7 @@
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/check_no_premature_imputation.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/check_null_benchmark_draws.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/check_torch_packages.html</loc></url>
+<url><loc>https://kstawiski.github.io/OmicSelector/reference/classify_specimen.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/clear_cache.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/clr-mlp.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/clr_transform.html</loc></url>
@@ -145,6 +146,7 @@
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/encode_deepinsight.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/encode_ratio_image.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/encode_simple_grid.html</loc></url>
+<url><loc>https://kstawiski.github.io/OmicSelector/reference/estimate_calibrator_offset.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/evaluate_feature_selection.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/export_bundle.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/export_mlr3torch_checkpoint.html</loc></url>
@@ -206,6 +208,7 @@
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_kit_stable_anchors.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_kit_stratified_rclr.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_kme_witness.html</loc></url>
+<url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_lasso_std.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_logistic_normal_eb.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_lrt_bw.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_lrt_copula.html</loc></url>
@@ -246,6 +249,7 @@
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_unc_sngp.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_ws_balance_ilr.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/fit_ws_rclr_panel.html</loc></url>
+<url><loc>https://kstawiski.github.io/OmicSelector/reference/fix_specimen_cutoff.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/format_metric.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/frozen-combat.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/frozen_combat_correct.html</loc></url>
@@ -429,6 +433,7 @@
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/score_kit_stable_anchor_rclr.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/score_kit_stratified_rclr.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/score_kme_witness.html</loc></url>
+<url><loc>https://kstawiski.github.io/OmicSelector/reference/score_lasso_std.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/score_lrt_bw.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/score_lrt_copula.html</loc></url>
 <url><loc>https://kstawiski.github.io/OmicSelector/reference/score_lrt_deepmaha.html</loc></url>
