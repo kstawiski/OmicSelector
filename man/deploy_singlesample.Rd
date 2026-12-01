@@ -36,10 +36,11 @@ signature includes an \code{annotation} argument.}
 deterministic subset for large inputs) so construction fails loudly when the
 fitted scorer is not single-sample deployable.}
 
-\item{nondetect_limit}{Finite non-negative abundance threshold, frozen at
-deployment construction (default 0). For an assay mapping undetected Ct 40
-to abundance 1, use 1. This threshold is on the abundance scale after any
-preprocessing. An attached preprocessor also supplies its detection mask.}
+\item{nondetect_limit}{Finite abundance threshold, frozen at deployment
+construction. The default and minimum are -1 with a log-scale preprocessor
+and 0 otherwise. For an assay mapping undetected Ct 40 to abundance 1, use
+1. The threshold applies after preprocessing. An attached preprocessor
+also supplies its detection mask.}
 
 \item{preprocessor}{Optional frozen \code{singlesample_preprocessor} from
 \code{\link{fit_singlesample_preprocessor}}. The default \code{NULL}

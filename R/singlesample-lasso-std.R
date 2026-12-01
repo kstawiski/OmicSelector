@@ -29,7 +29,7 @@ fit_lasso_std <- function(X_train, y_train, hp = list(), group_train = NULL) {
          'install_method_dependencies(methods = "lasso-std").', call. = FALSE)
   }
   X_train <- .singlesample_deploy_as_score_matrix(X_train)
-  .ss_guard_input(X_train, colnames(X_train), caller)
+  .ss_guard_input(X_train, colnames(X_train), caller, nondetect_limit = -Inf)
   y <- .reo_check_labels(y_train, nrow(X_train), caller)
   groups <- .ss_validate_groups(group_train, nrow(X_train), caller)
   if (any(!nzchar(groups))) {

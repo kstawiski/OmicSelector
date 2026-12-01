@@ -50,10 +50,11 @@
 #'   \code{\link{singlesample_assert_row_equivariant}} on the training rows (or a
 #'   deterministic subset for large inputs) so construction fails loudly when the
 #'   fitted scorer is not single-sample deployable.
-#' @param nondetect_limit Finite non-negative abundance threshold, frozen at
-#'   deployment construction (default 0). For an assay mapping undetected Ct 40
-#'   to abundance 1, use 1. This threshold is on the abundance scale after any
-#'   preprocessing. An attached preprocessor also supplies its detection mask.
+#' @param nondetect_limit Finite abundance threshold, frozen at deployment
+#'   construction. The default and minimum are -1 with a log-scale preprocessor
+#'   and 0 otherwise. For an assay mapping undetected Ct 40 to abundance 1, use
+#'   1. The threshold applies after preprocessing. An attached preprocessor
+#'   also supplies its detection mask.
 #' @param preprocessor Optional frozen \code{singlesample_preprocessor} from
 #'   \code{\link{fit_singlesample_preprocessor}}. The default \code{NULL}
 #'   uses the existing abundance-input path. When supplied, training, scoring
@@ -86,10 +87,13 @@ deploy_singlesample <- function(X_train, y_train,
   if (!is.null(group_train)) {
     group_train <- .ss_validate_groups(group_train, nrow(X_train), "deploy_singlesample")
   }
+  log_scale <- is.list(preprocessor) && identical(preprocessor$type, "log")
+  minimum_limit <- if (log_scale) -1 else 0
+  if (missing(nondetect_limit)) nondetect_limit <- minimum_limit
   if (!is.numeric(nondetect_limit) || length(nondetect_limit) != 1L ||
-      !is.finite(nondetect_limit) || nondetect_limit < 0) {
+      !is.finite(nondetect_limit) || nondetect_limit < minimum_limit) {
     .ss_input_reject("INVALID_NONDETECT_LIMIT",
-                     "nondetect_limit must be one finite non-negative number",
+                     paste("nondetect_limit must be one finite number at or above", minimum_limit),
                      "deploy_singlesample")
   }
   roster <- singlesample_method_roster()
@@ -256,8 +260,8 @@ deploy_singlesample <- function(X_train, y_train,
 #'   \code{\link{deploy_singlesample}}.
 #' @param x_new A single named numeric vector, or a numeric matrix/data frame
 #'   with one or more specimen rows and feature columns. With an attached
-#'   preprocessor, supply raw counts or Ct values; Ct character markers are
-#'   accepted and converted to non-detects.
+#'   preprocessor, supply raw counts, Ct values or log-scale measurements.
+#'   Ct character markers are accepted and converted to non-detects.
 #' @param meta Optional per-specimen metadata, one row per row of \code{x_new}.
 #'   Legacy metadata routes require their training metadata field (kit, biofluid,
 #'   technology or rin). Missing values raise `MISSING_METADATA`; unseen
@@ -293,8 +297,8 @@ deploy_singlesample <- function(X_train, y_train,
 #' detection mask marks it TRUE. Scoring uses the supplied abundance values
 #' after this check.
 #' Required NA, NaN or infinite abundance values are rejected before scoring
-#' in both default and strict modes. Raw Ct missing values are converted to
-#' non-detects when a Ct preprocessor is attached.
+#' in both default and strict modes. Attached Ct and log-scale preprocessors
+#' treat missing raw values as non-detects.
 #' A batch containing an invalid row is rejected as a whole. Checks use only
 #' each specimen and frozen training information. Positive imputation cannot
 #' be recognized without \code{detected} or an appropriate frozen
@@ -339,7 +343,9 @@ score_specimen <- function(deployable, x_new, meta = NULL, detected = NULL,
 #'   check cannot be run; callers should supply probe rows from the intended
 #'   panel or validation surface. Supply raw measurements when a preprocessor
 #'   is attached. Ct verification shifts detected extreme neighbours down by
-#'   \code{log(1e6) / log(ct_base)} cycles, preserving non-detects.
+#'   \code{log(1e6) / log(ct_base)} cycles, preserving non-detects. Log-scale
+#'   verification shifts finite extreme neighbours by
+#'   \code{log(1e6) / log(log_base)} on the log scale.
 #'
 #' @return \code{TRUE} when the probe check passes, otherwise \code{FALSE}.
 #' @export

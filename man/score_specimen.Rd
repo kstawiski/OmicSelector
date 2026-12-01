@@ -12,8 +12,8 @@ score_specimen(deployable, x_new, meta = NULL, detected = NULL, strict = FALSE)
 
 \item{x_new}{A single named numeric vector, or a numeric matrix/data frame
 with one or more specimen rows and feature columns. With an attached
-preprocessor, supply raw counts or Ct values; Ct character markers are
-accepted and converted to non-detects.}
+preprocessor, supply raw counts, Ct values or log-scale measurements.
+Ct character markers are accepted and converted to non-detects.}
 
 \item{meta}{Optional per-specimen metadata, one row per row of \code{x_new}.
 Legacy metadata routes require their training metadata field (kit, biofluid,
@@ -68,8 +68,8 @@ as detected when its abundance exceeds \code{nondetect_limit} and any
 detection mask marks it TRUE. Scoring uses the supplied abundance values
 after this check.
 Required NA, NaN or infinite abundance values are rejected before scoring
-in both default and strict modes. Raw Ct missing values are converted to
-non-detects when a Ct preprocessor is attached.
+in both default and strict modes. Attached Ct and log-scale preprocessors
+treat missing raw values as non-detects.
 A batch containing an invalid row is rejected as a whole. Checks use only
 each specimen and frozen training information. Positive imputation cannot
 be recognized without \code{detected} or an appropriate frozen
