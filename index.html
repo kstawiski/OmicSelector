@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>OmicSelector 2.6.0 - Rigorous Biomarker Discovery • OmicSelector</title>
+<title>OmicSelector 2 - Rigorous Biomarker Discovery • OmicSelector</title>
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/Roboto-0.5.0/font.css" rel="stylesheet">
@@ -13,7 +13,7 @@
 <link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><link href="extra.css" rel="stylesheet">
-<meta property="og:title" content="OmicSelector 2.6.0 - Rigorous Biomarker Discovery">
+<meta property="og:title" content="OmicSelector 2 - Rigorous Biomarker Discovery">
 <meta name="description" content="A toolkit for biomarker discovery from high-dimensional omics data. Enforces nested cross-validation with leakage-resistant feature selection, computes feature stability metrics, and provides multi-objective signature selection. Built on the mlr3 ecosystem for reproducible machine learning pipelines. Supports multi-omics integration, frozen batch-effect correction, model calibration, provenance-aware validation gates, within-sample biomarker panel methods, and SHAP-based interpretability.">
 <meta property="og:description" content="A toolkit for biomarker discovery from high-dimensional omics data. Enforces nested cross-validation with leakage-resistant feature selection, computes feature stability metrics, and provides multi-objective signature selection. Built on the mlr3 ecosystem for reproducible machine learning pipelines. Supports multi-omics integration, frozen batch-effect correction, model calibration, provenance-aware validation gates, within-sample biomarker panel methods, and SHAP-based interpretability.">
 </head>
@@ -56,21 +56,42 @@
 </nav><div class="container template-home">
 <div class="row">
   <main id="main" class="col-md-9"><div class="section level1">
-<div class="page-header"><h1 id="omicselector-260">OmicSelector 2.6.0<a class="anchor" aria-label="anchor" href="#omicselector-260"></a>
+<div class="page-header"><h1 id="omicselector-2">OmicSelector 2<a class="anchor" aria-label="anchor" href="#omicselector-2"></a>
 </h1></div>
-<p><strong>Rigorous biomarker discovery from high-dimensional omics data with zero data leakage.</strong></p>
-<p>Release 2.6.0 adds single-sample deployment wrappers on top of the within-sample compositional scoring layer, frozen-reference denoising add-ons, qPCR non-detect imputation, matched-null benchmarks, and a provenance pre-flight gate.</p>
+<p>OmicSelector 2 is an R package for biomarker researchers. It fits a classifier on training data, fixes its cutoff and stores it with every constant needed to score one sample at a time. It checks that each score is independent of the other samples scored with it and declines a sample with none of the classifier’s features detected.</p>
 <p><a href="https://github.com/kstawiski/OmicSelector/actions" class="external-link"><img src="https://github.com/kstawiski/OmicSelector/workflows/R-CMD-check/badge.svg" alt="R-CMD-check"></a></p>
 <div class="section level2">
-<h2 id="single-sample-deployment-whats-distinctive">Single-sample deployment (what’s distinctive)<a class="anchor" aria-label="anchor" href="#single-sample-deployment-whats-distinctive"></a>
+<h2 id="quick-start-core-r-installation">Quick start: core R installation<a class="anchor" aria-label="anchor" href="#quick-start-core-r-installation"></a>
 </h2>
-<p>OmicSelector 2.6.0 can freeze a rostered within-sample scorer and later score one incoming specimen without a co-resident test batch, reference cohort, or test-time batch-correction step. This is a deployability feature, not a superiority claim: it does not assert that any single-sample method out-discriminates a batch-corrected pipeline.</p>
+<p>Install OmicSelector v2.6.11 from GitHub.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">dep</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/deploy_singlesample.html">deploy_singlesample</a></span><span class="op">(</span><span class="va">X_train</span>, <span class="va">y_train</span>, method <span class="op">=</span> <span class="st">"ws-balance-ilr"</span><span class="op">)</span></span>
-<span><span class="va">score</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/score_specimen.html">score_specimen</a></span><span class="op">(</span><span class="va">dep</span>, <span class="va">x_new</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/is_singlesample_deployable.html">is_singlesample_deployable</a></span><span class="op">(</span><span class="va">dep</span>, X_probe <span class="op">=</span> <span class="va">X_train</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/singlesample_method_roster.html">singlesample_method_roster</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p>The default <code>ws-balance-ilr</code> is a compositional deployment default, not a certified winner. Use <code><a href="reference/singlesample_method_roster.html">singlesample_method_roster()</a></code> to inspect deployable methods and explicit rejection routes without ranking them.</p>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"kstawiski/OmicSelector@v2.6.11"</span>, dependencies <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span></span></code></pre></div>
+<p>The simulated example uses <code>lasso-std</code>, which needs the suggested package <code>glmnet</code>. Install it with <code>install.packages("glmnet")</code> if needed. The <code>ws-rclr-trimmed</code> method needs no suggested package.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/kstawiski/OmicSelector" class="external-link">OmicSelector</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2610</span><span class="op">)</span></span>
+<span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Exponential.html" class="external-link">rexp</a></span><span class="op">(</span><span class="fl">49</span> <span class="op">*</span> <span class="fl">30</span><span class="op">)</span>, <span class="fl">49</span>, <span class="fl">30</span>,</span>
+<span>            dimnames <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="cn">NULL</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"marker"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">30</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">1</span>, each <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
+<span><span class="va">X</span><span class="op">[</span><span class="fl">21</span><span class="op">:</span><span class="fl">40</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">X</span><span class="op">[</span><span class="fl">21</span><span class="op">:</span><span class="fl">40</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">]</span> <span class="op">*</span> <span class="fl">3</span></span>
+<span><span class="va">X_train</span> <span class="op">&lt;-</span> <span class="va">X</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">40</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
+<span><span class="va">X_probe</span> <span class="op">&lt;-</span> <span class="va">X</span><span class="op">[</span><span class="fl">41</span><span class="op">:</span><span class="fl">48</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
+<span><span class="va">x_new</span> <span class="op">&lt;-</span> <span class="va">X</span><span class="op">[</span><span class="fl">49</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
+<span></span>
+<span><span class="va">frozen</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/deploy_singlesample.html">deploy_singlesample</a></span><span class="op">(</span><span class="va">X_train</span>, <span class="va">y</span>, <span class="st">"lasso-std"</span><span class="op">)</span></span>
+<span><span class="va">frozen</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fix_specimen_cutoff.html">fix_specimen_cutoff</a></span><span class="op">(</span><span class="va">frozen</span>, <span class="va">X_train</span>, <span class="va">y</span><span class="op">)</span></span>
+<span><span class="va">model_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".rds"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">frozen</span>, <span class="va">model_file</span><span class="op">)</span></span>
+<span><span class="va">frozen</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="va">model_file</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">model_file</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">passed</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/is_singlesample_deployable.html">is_singlesample_deployable</a></span><span class="op">(</span><span class="va">frozen</span>, <span class="va">X_probe</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">passed</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="va">passed</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="reference/classify_specimen.html">classify_specimen</a></span><span class="op">(</span><span class="va">frozen</span>, <span class="va">x_new</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="reference/fit_lasso_std.html">fit_lasso_std()</a></code> accepts finite abundances above −1 and applies <code>log2(x + 1)</code>. Without a preprocessor, <code><a href="reference/deploy_singlesample.html">deploy_singlesample()</a></code> takes abundances and counts only values above 0 as detected by default. With a <code>type = "log"</code> preprocessor, pass raw log-scale signals. At the default threshold, a measured signal counts as detected even if its converted abundance is zero or negative. Pass one sample (one row) to <code><a href="reference/classify_specimen.html">classify_specimen()</a></code> for its result or decline reason. Use <code><a href="reference/score_specimen.html">score_specimen()</a></code> to score several rows. Use the same feature names and measurement units as in training. If you fill in undetected values outside the frozen preprocessor, pass the original detection mask as <code>detected</code>. See <a href="articles/deploying-frozen-classifier.html">Deploying a frozen single-sample classifier</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
@@ -90,13 +111,13 @@
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"kstawiski/OmicSelector"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="quick-start">Quick Start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/kstawiski/OmicSelector" class="external-link">OmicSelector</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Create pipeline from your data</span></span>
@@ -131,7 +152,7 @@
 <h2 id="data-format">Data Format<a class="anchor" aria-label="anchor" href="#data-format"></a>
 </h2>
 <p>Your data should be a <code>data.frame</code> with: - <strong>Feature columns</strong>: Numeric values (gene expression, miRNA counts, etc.) - <strong>Target column</strong>: Factor/character (classification) or numeric (regression)</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Example structure:</span></span>
 <span><span class="co">#   gene_A  gene_B  gene_C  outcome</span></span>
 <span><span class="co"># 1   2.34    1.56    3.21     Case</span></span>
@@ -370,20 +391,20 @@
 <div class="section level2">
 <h2 id="docker">Docker<a class="anchor" aria-label="anchor" href="#docker"></a>
 </h2>
-<div class="sourceCode" id="cb5"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-f</span> Dockerfile <span class="at">-t</span> omicselector .</span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-it</span> <span class="at">--rm</span> <span class="at">-v</span> <span class="va">$(</span><span class="bu">pwd</span><span class="va">)</span>:/workspace omicselector R</span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-f</span> Dockerfile <span class="at">-t</span> omicselector .</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-it</span> <span class="at">--rm</span> <span class="at">-v</span> <span class="va">$(</span><span class="bu">pwd</span><span class="va">)</span>:/workspace omicselector R</span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
 </h2>
-<div class="sourceCode" id="cb6"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="va">@article</span>{<span class="ot">stawiski2022omicselector</span>,</span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  <span class="dt">title</span>={OmicSelector: automatic feature selection and deep learning</span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>         modeling for omic experiments},</span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>  <span class="dt">author</span>={Stawiski, Konrad and Kaszkowiak, Marcin and Mikulski, Damian and others},</span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>  <span class="dt">journal</span>={bioRxiv},</span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>  <span class="dt">year</span>={2022},</span>
-<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>  <span class="dt">doi</span>={10.1101/2022.06.01.494299}</span>
-<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>}</span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="va">@article</span>{<span class="ot">stawiski2022omicselector</span>,</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="dt">title</span>={OmicSelector: automatic feature selection and deep learning</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>         modeling for omic experiments},</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>  <span class="dt">author</span>={Stawiski, Konrad and Kaszkowiak, Marcin and Mikulski, Damian and others},</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>  <span class="dt">journal</span>={bioRxiv},</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>  <span class="dt">year</span>={2022},</span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a>  <span class="dt">doi</span>={10.1101/2022.06.01.494299}</span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a>}</span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="authors">Authors<a class="anchor" aria-label="anchor" href="#authors"></a>
