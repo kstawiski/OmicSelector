@@ -183,6 +183,20 @@ test_that("lasso rejects insufficient variation, invalid seeds and infeasible gr
             class = "singlesample_deployable")
 }
 
+test_that("a score change within tolerance can change the result at the cutoff", {
+  X <- cbind(signal = 1:4)
+  fit <- .cutoff_test_deployable()
+  fit$score_fn <- function(X) X[, 1L] - 1 + if (nrow(X) > 1L) 5e-9 else 0
+  expect_true(is_singlesample_deployable(fit, X))
+  fixed <- fix_specimen_cutoff(fit, cutoff = 2.5e-9)
+  expect_false(is_singlesample_deployable(fixed, X))
+  expect_error(singlesample_assert_row_equivariant(
+    function(model, X, meta) fit$score_fn(X), NULL, X, cutoff = fixed$cutoff
+  ), "singleton .*result at the cutoff changed")
+  expect_false(is_singlesample_deployable(fix_specimen_cutoff(fit, cutoff = 5e-9), X))
+  expect_true(is_singlesample_deployable(fix_specimen_cutoff(fit, cutoff = 0), X))
+})
+
 test_that("Youden uses observed scores, handles tied observations and picks the lowest maximizer", {
   fit <- .cutoff_test_deployable()
   X <- cbind(signal = c(5, 4, 3, 2, 1, 1))

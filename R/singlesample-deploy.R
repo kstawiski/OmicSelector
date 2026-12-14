@@ -345,6 +345,10 @@ score_specimen <- function(deployable, x_new, meta = NULL, detected = NULL,
 #' representative probe rows in \code{X_probe}; the check scores the first, the
 #' last and a few random probe rows alone and compares each score with the same
 #' row's score inside batches, with the model state unchanged during scoring.
+#' With a finite cutoff stored by \code{\link{fix_specimen_cutoff}}, every
+#' compared row must also retain its positive or negative result across batches.
+#' As in \code{\link{classify_specimen}} with zero run offset, a score at or
+#' above the cutoff is positive.
 #'
 #' @param deployable A \code{singlesample_deployable} object from
 #'   \code{\link{deploy_singlesample}}.
@@ -369,10 +373,12 @@ is_singlesample_deployable <- function(deployable, X_probe = NULL, meta = NULL) 
          "to test singleton scoring against batch scoring.", call. = FALSE)
   }
   X_probe <- .singlesample_deploy_as_input(X_probe, deployable$preprocessor)
+  cutoff <- deployable[["cutoff"]]
+  if (!checkmate::test_number(cutoff, finite = TRUE)) cutoff <- NULL
   if (!is.null(deployable$preprocessor)) {
     return(singlesample_is_row_equivariant(
       function(model, X, meta = NULL) score_specimen(model, X, meta),
-      deployable, X_probe, meta,
+      deployable, X_probe, meta, cutoff = cutoff,
       extreme_transform = .ss_preprocessor_extreme_transform(deployable$preprocessor)
     ))
   }
@@ -381,7 +387,7 @@ is_singlesample_deployable <- function(deployable, X_probe = NULL, meta = NULL) 
     .singlesample_deploy_score(deployable, X, meta)
   }
   singlesample_is_row_equivariant(
-    score_fun, deployable$model, X_probe, meta,
+    score_fun, deployable$model, X_probe, meta, cutoff = cutoff,
     extreme_transform = .ss_method_extreme_transform(deployable$method_id)
   )
 }

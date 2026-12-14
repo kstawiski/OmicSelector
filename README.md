@@ -1,4 +1,4 @@
-# OmicSelector 2.6.11
+# OmicSelector 2.6.12
 
 OmicSelector 2 is an R package for biomarker researchers. It fits a classifier
 on training data, fixes its cutoff and stores it with every constant needed to
@@ -8,11 +8,11 @@ classifier's features detected.
 
 ## Quick start: core R installation
 
-Install OmicSelector v2.6.11 from GitHub.
+Install OmicSelector v2.6.12 from GitHub.
 
 ```r
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
-remotes::install_github("kstawiski/OmicSelector@v2.6.11", dependencies = NA)
+remotes::install_github("kstawiski/OmicSelector@v2.6.12", dependencies = NA)
 ```
 
 The simulated example uses `lasso-std`, which needs the suggested package
@@ -117,7 +117,7 @@ dataset sizes and hardware details in the `measurements` attribute of
 
 ## Full installation
 
-With OmicSelector v2.6.11 loaded, preview the dependencies for selected methods.
+With OmicSelector v2.6.12 loaded, preview the dependencies for selected methods.
 
 ```r
 print(install_method_dependencies(c("ai-tabpfn", "tab-tabdpt", "tab-tabicl"),
@@ -135,10 +135,10 @@ The installer uses the `omicselector` reticulate virtual environment by default
 and reuses installed packages and cached weights. In later R sessions, set
 `RETICULATE_PYTHON` to that environment's interpreter before loading OmicSelector.
 For suggested R packages used by other features, such as the web interface and
-plotting, use `remotes::install_github("kstawiski/OmicSelector@v2.6.11", dependencies = TRUE)`
+plotting, use `remotes::install_github("kstawiski/OmicSelector@v2.6.12", dependencies = TRUE)`
 where their repositories are available.
 
-The release workflow builds `kstawiski/omicselector:2.6.11`. Its Dockerfile
+The release workflow builds `kstawiski/omicselector:2.6.12`. Its Dockerfile
 provides the RStudio and web-interface environment. Add selected Python-backed
 methods with the same installer inside a persistent container and retain the
 virtual environment and weight caches. See [Dockerfile](Dockerfile).
@@ -440,7 +440,7 @@ Run the interactive WebUI locally:
 shiny::runApp("shiny/omicselector", host = "0.0.0.0", port = 3838)
 ```
 
-Run the Shiny WebUI and RStudio Server from the OmicSelector v2.6.11 checkout.
+Run the Shiny WebUI and RStudio Server from the OmicSelector v2.6.12 checkout.
 
 ```bash
 docker compose up
@@ -1069,7 +1069,7 @@ Rscript inst/bin/omicselector run --config=config.yaml
 
 ## Docker
 
-Build and run from the OmicSelector v2.6.11 checkout.
+Build and run from the OmicSelector v2.6.12 checkout.
 
 ```bash
 # Build image

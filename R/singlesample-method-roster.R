@@ -375,6 +375,9 @@ singlesample_score_call <- function(method_id, model, X, meta = NULL,
 #'   shift detected values down by \code{log(1e6) / log(ct_base)} cycles and
 #'   leave non-detects unchanged. Only neighbours are transformed; target rows
 #'   retain their original measurements.
+#' @param cutoff Optional finite numeric cutoff. Each compared row must give
+#'   the same result (\code{score >= cutoff}) as in the full batch, even when
+#'   the scores agree within \code{tol}. With \code{NULL}, results are not compared.
 #' @return Invisibly `TRUE` on success; otherwise an error naming the failing
 #'   case.
 #' @seealso [singlesample_is_row_equivariant()]
@@ -383,11 +386,12 @@ singlesample_assert_row_equivariant <- function(score_fun, model, X, meta = NULL
                                           n_perm = 4L, tol = 1e-8,
                                           n_singletons = 4L,
                                           model_digest = NULL, seed = 1L,
-                                          extreme_transform = NULL) {
+                                          extreme_transform = NULL, cutoff = NULL) {
   if (!is.function(score_fun)) stop("score_fun must be a function.", call. = FALSE)
   if (!is.null(extreme_transform) && !is.function(extreme_transform)) {
     stop("extreme_transform must be NULL or a function.", call. = FALSE)
   }
+  if (!is.null(cutoff)) checkmate::assert_number(cutoff, finite = TRUE)
   X <- .singlesample_as_score_matrix(X)
   n <- nrow(X)
   if (n < 4L) {
@@ -411,7 +415,8 @@ singlesample_assert_row_equivariant <- function(score_fun, model, X, meta = NULL
   for (i in seq_len(n_perm)) {
     .singlesample_assert_batch(score_fun, model, X, meta, base,
                          src = sample.int(n), extreme = logical(n),
-                         tol = tol, where = sprintf("permutation %d", i))
+                         tol = tol, cutoff = cutoff,
+                         where = sprintf("permutation %d", i))
   }
 
   # (a) singletons (always incl. first and last) - the decisive single-sample case
@@ -420,7 +425,8 @@ singlesample_assert_row_equivariant <- function(score_fun, model, X, meta = NULL
   for (i in singles) {
     .singlesample_assert_batch(score_fun, model, X, meta, base,
                          src = i, extreme = FALSE,
-                         tol = tol, where = sprintf("singleton {%d}", i))
+                         tol = tol, cutoff = cutoff,
+                         where = sprintf("singleton {%d}", i))
   }
 
   # (b) differently-composed batches (varied size) - also breaks mean/quantile
@@ -431,7 +437,8 @@ singlesample_assert_row_equivariant <- function(score_fun, model, X, meta = NULL
     src <- sort(sample.int(n, sz))
     .singlesample_assert_batch(score_fun, model, X, meta, base,
                          src = src, extreme = logical(length(src)),
-                         tol = tol, where = sprintf("subset size %d", sz))
+                         tol = tol, cutoff = cutoff,
+                         where = sprintf("subset size %d", sz))
   }
 
   # (c) duplicated rows present - each occurrence must score identically
@@ -439,7 +446,8 @@ singlesample_assert_row_equivariant <- function(score_fun, model, X, meta = NULL
   src_dup <- c(seq_len(n), d, d)
   .singlesample_assert_batch(score_fun, model, X, meta, base,
                        src = src_dup, extreme = logical(length(src_dup)),
-                       tol = tol, where = sprintf("duplicated row {%d}", d))
+                       tol = tol, cutoff = cutoff,
+                       where = sprintf("duplicated row {%d}", d))
 
   # (b) adversarial batch: target specimen among extreme (scaled) neighbours
   t <- sample.int(n, 1L)
@@ -448,7 +456,8 @@ singlesample_assert_row_equivariant <- function(score_fun, model, X, meta = NULL
   extreme_adv <- c(FALSE, TRUE, TRUE, rep(FALSE, length(others)))
   .singlesample_assert_batch(score_fun, model, X, meta, base,
                        src = src_adv, extreme = extreme_adv,
-                       tol = tol, where = sprintf("adversarial batch (target %d)", t),
+                       tol = tol, cutoff = cutoff,
+                       where = sprintf("adversarial batch (target %d)", t),
                        extreme_transform = extreme_transform)
 
   # (d) no model-state mutation across scoring
@@ -475,20 +484,20 @@ singlesample_assert_row_equivariant <- function(score_fun, model, X, meta = NULL
 singlesample_is_row_equivariant <- function(score_fun, model, X, meta = NULL,
                                       n_perm = 4L, tol = 1e-8,
                                       n_singletons = 4L, model_digest = NULL,
-                                      seed = 1L, extreme_transform = NULL) {
+                                      seed = 1L, extreme_transform = NULL, cutoff = NULL) {
   ok <- tryCatch({
     singlesample_assert_row_equivariant(score_fun, model, X, meta, n_perm, tol,
-                                  n_singletons, model_digest, seed, extreme_transform)
+                                  n_singletons, model_digest, seed, extreme_transform, cutoff)
     TRUE
   }, error = function(e) FALSE)
   isTRUE(ok)
 }
 
 # Score the batch X[src, ] (extreme positions scaled to stress-test the target)
-# and assert every NON-extreme ("anchored") position equals its standalone base
+# and assert every NON-extreme ("anchored") position equals its full-batch reference
 # score. Extreme positions are noise neighbours whose own scores are not checked.
 .singlesample_assert_batch <- function(score_fun, model, X, meta, base, src, extreme,
-                                 tol, where, extreme_transform = NULL) {
+                                 tol, where, extreme_transform = NULL, cutoff = NULL) {
   if (length(extreme) == 1L) extreme <- rep(extreme, length(src))
   Xb <- X[src, , drop = FALSE]
   if (any(extreme)) {
@@ -506,7 +515,13 @@ singlesample_is_row_equivariant <- function(score_fun, model, X, meta = NULL,
   mb <- .singlesample_subset_meta(meta, src)
   sb <- .singlesample_num_scores(score_fun(model, Xb, mb), length(src), where)
   anchored <- !extreme
-  .singlesample_check_close(sb[anchored], base[src[anchored]], tol, where)
+  observed <- sb[anchored]
+  reference <- base[src[anchored]]
+  if (!is.null(cutoff) && any((observed >= cutoff) != (reference >= cutoff), na.rm = TRUE)) {
+    stop(sprintf("row-equivariance violated at %s: a result at the cutoff changed.",
+                 where), call. = FALSE)
+  }
+  .singlesample_check_close(observed, reference, tol, where)
 }
 
 .singlesample_default_model_digest <- function(model) {

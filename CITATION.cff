@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use OmicSelector, please cite it as below."
 type: software
 title: "OmicSelector: Biomarker Discovery with Specimen-Local Scoring Audits and Grouped Validation"
-version: 2.6.11
-date-released: 2026-12-01
+version: 2.6.12
+date-released: 2026-12-14
 license: MIT
 repository-code: "https://github.com/kstawiski/OmicSelector"
 url: "https://kstawiski.github.io/OmicSelector/"
