@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicSelector</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.6.11</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.6.12</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,6 +37,10 @@
       <small>Source: <a href="https://github.com/kstawiski/OmicSelector/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="2.6.12" id="omicselector-2612">OmicSelector 2.6.12<a class="anchor" aria-label="anchor" href="#omicselector-2612"></a></h2>
+<ul><li>With a stored cutoff, <code><a href="../reference/is_singlesample_deployable.html">is_singlesample_deployable()</a></code> now fails if a specimen changes from positive to negative or vice versa across batches, even when the scores agree within tolerance.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2.6.11" id="omicselector-2611">OmicSelector 2.6.11<a class="anchor" aria-label="anchor" href="#omicselector-2611"></a></h2>
 <ul><li><p>Deployment stores the active feature set when the fitted model identifies it. For <code>lasso-std</code> this is the set with nonzero coefficients. If some required features are detected but none in the active set is detected, <code><a href="../reference/score_specimen.html">score_specimen()</a></code> raises <code>NO_ACTIVE_FEATURE_DETECTED</code>. For a single declined specimen, <code><a href="../reference/classify_specimen.html">classify_specimen()</a></code> returns a reason code and missing scores and result.</p></li>

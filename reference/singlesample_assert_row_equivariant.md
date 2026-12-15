@@ -36,7 +36,8 @@ singlesample_assert_row_equivariant(
   n_singletons = 4L,
   model_digest = NULL,
   seed = 1L,
-  extreme_transform = NULL
+  extreme_transform = NULL,
+  cutoff = NULL
 )
 ```
 
@@ -91,6 +92,12 @@ singlesample_assert_row_equivariant(
   values down by `log(1e6) / log(ct_base)` cycles and leave non-detects
   unchanged. Only neighbours are transformed; target rows retain their
   original measurements.
+
+- cutoff:
+
+  Optional finite numeric cutoff. Each compared row must give the same
+  result (`score >= cutoff`) as in the full batch, even when the scores
+  agree within `tol`. With `NULL`, results are not compared.
 
 ## Value
 

@@ -5,7 +5,12 @@ User-facing wrapper over
 Supply representative probe rows in `X_probe`; the check scores the
 first, the last and a few random probe rows alone and compares each
 score with the same row's score inside batches, with the model state
-unchanged during scoring.
+unchanged during scoring. With a finite cutoff stored by
+[`fix_specimen_cutoff`](https://kstawiski.github.io/OmicSelector/reference/fix_specimen_cutoff.md),
+every compared row must also retain its positive or negative result
+across batches. As in
+[`classify_specimen`](https://kstawiski.github.io/OmicSelector/reference/classify_specimen.md)
+with zero run offset, a score at or above the cutoff is positive.
 
 ## Usage
 

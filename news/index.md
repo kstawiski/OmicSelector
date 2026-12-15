@@ -1,5 +1,12 @@
 # Changelog
 
+## OmicSelector 2.6.12
+
+- With a stored cutoff,
+  [`is_singlesample_deployable()`](https://kstawiski.github.io/OmicSelector/reference/is_singlesample_deployable.md)
+  now fails if a specimen changes from positive to negative or vice
+  versa across batches, even when the scores agree within tolerance.
+
 ## OmicSelector 2.6.11
 
 - Deployment stores the active feature set when the fitted model

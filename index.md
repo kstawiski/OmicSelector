@@ -10,12 +10,12 @@ with none of the classifier’s features detected.
 
 ## Quick start: core R installation
 
-Install OmicSelector v2.6.11 from GitHub.
+Install OmicSelector v2.6.12 from GitHub.
 
 ``` r
 
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
-remotes::install_github("kstawiski/OmicSelector@v2.6.11", dependencies = NA)
+remotes::install_github("kstawiski/OmicSelector@v2.6.12", dependencies = NA)
 ```
 
 The simulated example uses `lasso-std`, which needs the suggested

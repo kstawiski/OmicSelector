@@ -21,7 +21,7 @@ preserves detections whose converted abundances are zero or negative.
 library(OmicSelector)
 ```
 
-    ## OmicSelector 2.6.11 - Leakage-Resistant Biomarker Discovery
+    ## OmicSelector 2.6.12 - Leakage-Resistant Biomarker Discovery
     ## Use OmicPipeline$new() to start. Run ?OmicSelector for help.
 
 ``` r
