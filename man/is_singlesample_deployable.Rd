@@ -31,4 +31,8 @@ User-facing wrapper over \code{\link{singlesample_is_row_equivariant}}. Supply
 representative probe rows in \code{X_probe}; the check scores the first, the
 last and a few random probe rows alone and compares each score with the same
 row's score inside batches, with the model state unchanged during scoring.
+With a finite cutoff stored by \code{\link{fix_specimen_cutoff}}, every
+compared row must also retain its positive or negative result across batches.
+As in \code{\link{classify_specimen}} with zero run offset, a score at or
+above the cutoff is positive.
 }

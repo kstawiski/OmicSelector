@@ -14,7 +14,8 @@ singlesample_is_row_equivariant(
   n_singletons = 4L,
   model_digest = NULL,
   seed = 1L,
-  extreme_transform = NULL
+  extreme_transform = NULL,
+  cutoff = NULL
 )
 }
 \arguments{
@@ -47,6 +48,10 @@ The default \code{NULL} multiplies values by one million. For raw Ct,
 shift detected values down by \code{log(1e6) / log(ct_base)} cycles and
 leave non-detects unchanged. Only neighbours are transformed; target rows
 retain their original measurements.}
+
+\item{cutoff}{Optional finite numeric cutoff. Each compared row must give
+the same result (\code{score >= cutoff}) as in the full batch, even when
+the scores agree within \code{tol}. With \code{NULL}, results are not compared.}
 }
 \value{
 `TRUE` if row-equivariant, `FALSE` otherwise.
